@@ -12,7 +12,7 @@ const POINTS = ['Planejamento individual e previsível', 'Resultados naturais e 
 
 export function ResultsPreview() {
   return (
-    <section className="relative py-24 sm:py-32">
+    <section className="relative overflow-x-clip py-24 sm:py-32">
       <div className="container-lux grid items-center gap-14 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
         <Reveal className="flex flex-col items-start">
           <Eyebrow>Antes e depois</Eyebrow>

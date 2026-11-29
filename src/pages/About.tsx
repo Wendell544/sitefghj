@@ -152,7 +152,7 @@ export default function About() {
         </div>
       </section>
 
-      <section className="relative py-24 sm:py-32">
+      <section className="relative overflow-x-clip py-24 sm:py-32">
         <div className="container-lux">
           <SectionHeading
             eyebrow="Estrutura"

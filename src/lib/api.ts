@@ -153,7 +153,11 @@ function createSupabaseApi(sb: SupabaseClient): DataApi {
     },
 
     onAuthChange(callback) {
-      const { data } = sb.auth.onAuthStateChange((_event, session) => callback(toUser(session?.user)))
+      // setTimeout: o Supabase recomenda não chamar a API dentro deste callback (evita travamento)
+      const { data } = sb.auth.onAuthStateChange((_event, session) => {
+        const user = toUser(session?.user)
+        window.setTimeout(() => callback(user), 0)
+      })
       return () => data.subscription.unsubscribe()
     },
 

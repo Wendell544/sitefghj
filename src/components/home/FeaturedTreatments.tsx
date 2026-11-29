@@ -9,7 +9,7 @@ import { TREATMENTS } from '@/data/treatments'
 export function FeaturedTreatments() {
   const featured = TREATMENTS.filter((t) => t.featured)
   return (
-    <section className="relative py-24 sm:py-32">
+    <section className="relative overflow-x-clip py-24 sm:py-32">
       <div className="container-lux">
         <SectionHeading
           eyebrow="Tratamentos"

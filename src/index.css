@@ -197,7 +197,7 @@
 }
 
 @utility glass {
-  background: linear-gradient(180deg, rgb(18 24 41 / 0.72), rgb(11 15 26 / 0.62));
+  background: linear-gradient(180deg, rgb(18 24 41 / 0.86), rgb(11 15 26 / 0.78));
   backdrop-filter: blur(18px) saturate(140%);
   -webkit-backdrop-filter: blur(18px) saturate(140%);
 }
