@@ -1,0 +1,261 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* ------------------------------------------------------------------
+   Dental Clin — Design system (luxo)
+   Azul-marinho quase preto · dourado champanhe · branco perolado
+------------------------------------------------------------------- */
+
+:root {
+  --radius: 0.875rem;
+
+  /* Paleta base */
+  --navy-950: #070a12;
+  --navy-900: #0b0f1a;
+  --navy-850: #0e1321;
+  --navy-800: #121829;
+  --navy-700: #1a2236;
+  --navy-600: #252f47;
+  --gold: #c9a86a;
+  --gold-light: #e6d1a1;
+  --gold-dark: #9c7c45;
+  --pearl: #f5f1e8;
+
+  /* Tokens shadcn/ui */
+  --background: var(--navy-900);
+  --foreground: var(--pearl);
+  --card: #10162a;
+  --card-foreground: var(--pearl);
+  --popover: #111829;
+  --popover-foreground: var(--pearl);
+  --primary: var(--gold);
+  --primary-foreground: var(--navy-900);
+  --secondary: var(--navy-700);
+  --secondary-foreground: var(--pearl);
+  --muted: #151c2f;
+  --muted-foreground: #aea897;
+  --accent: #1c2540;
+  --accent-foreground: var(--pearl);
+  --destructive: #e5484d;
+  --border: rgb(201 168 106 / 0.16);
+  --input: rgb(245 241 232 / 0.14);
+  --ring: var(--gold);
+
+  --success: #46c08f;
+  --info: #6aa7e6;
+  --warning: #e3b55c;
+
+  --gold-gradient: linear-gradient(135deg, #f1e2bb 0%, #d9bd85 22%, #c9a86a 45%, #a4844c 70%, #e6d1a1 100%);
+  --gold-gradient-soft: linear-gradient(135deg, rgb(230 209 161 / 0.9), rgb(201 168 106 / 0.9) 50%, rgb(156 124 69 / 0.9));
+}
+
+@theme inline {
+  --font-sans: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Cormorant Garamond", "Cormorant", Georgia, "Times New Roman", serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-info: var(--info);
+  --color-warning: var(--warning);
+
+  --color-gold: var(--gold);
+  --color-gold-light: var(--gold-light);
+  --color-gold-dark: var(--gold-dark);
+  --color-pearl: var(--pearl);
+  --color-navy: var(--navy-900);
+  --color-navy-950: var(--navy-950);
+  --color-navy-900: var(--navy-900);
+  --color-navy-850: var(--navy-850);
+  --color-navy-800: var(--navy-800);
+  --color-navy-700: var(--navy-700);
+  --color-navy-600: var(--navy-600);
+
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 3px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 6px);
+  --radius-2xl: calc(var(--radius) + 12px);
+
+  --animate-shimmer: shimmer 6s linear infinite;
+  --animate-float: float 7s ease-in-out infinite;
+  --animate-twinkle: twinkle 3.2s ease-in-out infinite;
+  --animate-pulse-ring: pulse-ring 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  --animate-spin-slow: spin 28s linear infinite;
+  --animate-marquee: marquee 40s linear infinite;
+
+  @keyframes shimmer {
+    0% { background-position: 0% 50%; }
+    100% { background-position: 200% 50%; }
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-14px); }
+  }
+  @keyframes twinkle {
+    0%, 100% { opacity: 0.15; transform: scale(0.6) rotate(0deg); }
+    50% { opacity: 1; transform: scale(1) rotate(45deg); }
+  }
+  @keyframes pulse-ring {
+    0% { transform: scale(1); opacity: 0.65; }
+    100% { transform: scale(1.9); opacity: 0; }
+  }
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    -webkit-tap-highlight-color: transparent;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: "ss01", "cv11";
+    overflow-x: hidden;
+  }
+  ::selection {
+    background: rgb(201 168 106 / 0.35);
+    color: var(--pearl);
+  }
+  h1, h2, h3, h4 {
+    @apply font-display;
+    letter-spacing: -0.01em;
+  }
+  :focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 3px;
+  }
+  /* Scrollbar discreta */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(201 168 106 / 0.35) transparent;
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator,
+  input[type="time"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.85) sepia(0.4) saturate(2) hue-rotate(5deg);
+  }
+}
+
+/* ------------------------------------------------------------------
+   Utilitários de luxo
+------------------------------------------------------------------- */
+@utility container-lux {
+  width: 100%;
+  max-width: 80rem;
+  margin-inline: auto;
+  padding-inline: 1.25rem;
+  @media (min-width: 640px) {
+    padding-inline: 2rem;
+  }
+}
+
+@utility text-gold-gradient {
+  background-image: var(--gold-gradient);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@utility text-gold-shimmer {
+  background-image: linear-gradient(110deg, #a4844c 0%, #e6d1a1 20%, #fff6dd 30%, #c9a86a 45%, #a4844c 60%, #e6d1a1 80%, #a4844c 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 6s linear infinite;
+}
+
+@utility bg-gold-gradient {
+  background-image: var(--gold-gradient);
+}
+
+@utility glass {
+  background: linear-gradient(180deg, rgb(18 24 41 / 0.72), rgb(11 15 26 / 0.62));
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
+/* Borda dourada em gradiente (usa máscara) */
+@utility border-gold-gradient {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(140deg, rgb(230 209 161 / 0.75), rgb(201 168 106 / 0.15) 40%, rgb(201 168 106 / 0.08) 60%, rgb(230 209 161 / 0.55));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+}
+
+@utility hairline {
+  background: linear-gradient(90deg, transparent, rgb(201 168 106 / 0.55), transparent);
+  height: 1px;
+}
+
+@utility eyebrow {
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+@utility grain {
+  &::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    pointer-events: none;
+    opacity: 0.045;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Respeita quem prefere menos movimento */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
