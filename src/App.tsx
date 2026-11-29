@@ -1,12 +1,22 @@
-import { Button } from '@/components/ui/button'
+import { BrowserRouter, Route, Routes } from 'react-router'
+import { MotionConfig } from 'framer-motion'
+import { Toaster } from '@/components/ui/sonner'
+import { PublicLayout } from '@/components/layout/PublicLayout'
+import Home from '@/pages/Home'
+import NotFound from '@/pages/NotFound'
 
 export default function App() {
   return (
-    <main className="grid min-h-dvh place-items-center">
-      <div className="text-center">
-        <h1 className="text-gold-gradient text-6xl font-semibold">Dental Clin</h1>
-        <Button className="mt-6">Agendar avaliação</Button>
-      </div>
-    </main>
+    <BrowserRouter>
+      <MotionConfig reducedMotion="user">
+        <Routes>
+          <Route element={<PublicLayout />}>
+            <Route index element={<Home />} />
+            <Route path="*" element={<NotFound />} />
+          </Route>
+        </Routes>
+        <Toaster />
+      </MotionConfig>
+    </BrowserRouter>
   )
 }

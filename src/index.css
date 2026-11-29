@@ -143,6 +143,10 @@
     @apply font-display;
     letter-spacing: -0.01em;
   }
+  /* Algarismos alinhados (a Cormorant usa algarismos de estilo antigo por padrão) */
+  h1, h2, h3, h4, .font-display {
+    font-variant-numeric: lining-nums;
+  }
   :focus-visible {
     outline: 2px solid var(--gold);
     outline-offset: 3px;
@@ -258,4 +262,18 @@
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Poeira dourada */
+.gold-dust {
+  opacity: 0;
+  animation-name: dust-rise;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+@keyframes dust-rise {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  12% { opacity: var(--o, 0.6); }
+  85% { opacity: var(--o, 0.6); }
+  100% { transform: translate3d(var(--drift, 0px), -110vh, 0); opacity: 0; }
 }
