@@ -1,8 +1,9 @@
-import { lazy } from 'react'
+import { Suspense, lazy } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { MotionConfig } from 'framer-motion'
 import { Toaster } from '@/components/ui/lazy-toaster'
 import { PublicLayout } from '@/components/layout/PublicLayout'
+import { PageLoader } from '@/components/layout/PageLoader'
 import Home from '@/pages/Home'
 import NotFound from '@/pages/NotFound'
 
@@ -12,6 +13,7 @@ const Results = lazy(() => import('@/pages/Results'))
 const About = lazy(() => import('@/pages/About'))
 const Contact = lazy(() => import('@/pages/Contact'))
 const Booking = lazy(() => import('@/pages/Booking'))
+const AdminRoutes = lazy(() => import('@/admin/AdminRoutes'))
 
 export default function App() {
   return (
@@ -27,6 +29,14 @@ export default function App() {
             <Route path="agendamento" element={<Booking />} />
             <Route path="*" element={<NotFound />} />
           </Route>
+          <Route
+            path="admin/*"
+            element={
+              <Suspense fallback={<PageLoader label="Abrindo o painel…" />}>
+                <AdminRoutes />
+              </Suspense>
+            }
+          />
         </Routes>
         <Toaster />
       </MotionConfig>

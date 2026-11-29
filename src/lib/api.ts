@@ -38,6 +38,7 @@ export interface DataApi {
 
   // ---- painel administrativo ----
   listAppointments(range?: { from?: string; to?: string }): Promise<Appointment[]>
+  getAppointment(id: string): Promise<Appointment | null>
   createAppointmentAdmin(input: AdminAppointmentInput): Promise<void>
   updateAppointment(id: string, patch: AppointmentPatch): Promise<void>
   deleteAppointment(id: string): Promise<void>
@@ -176,6 +177,11 @@ function createSupabaseApi(sb: SupabaseClient): DataApi {
       if (range?.to) query = query.lte('date', range.to)
       const rows = await run(query)
       return (rows ?? []) as Appointment[]
+    },
+
+    async getAppointment(id) {
+      const row = await run(sb.from('appointments').select('*').eq('id', id).maybeSingle())
+      return (row as Appointment | null) ?? null
     },
 
     async createAppointmentAdmin(input) {

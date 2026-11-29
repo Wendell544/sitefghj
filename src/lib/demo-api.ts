@@ -303,6 +303,12 @@ export function createDemoApi(): DataApi {
         .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
     },
 
+    async getAppointment(id) {
+      requireAdmin()
+      await wait(120)
+      return load().appointments.find((a) => a.id === id) ?? null
+    },
+
     async createAppointmentAdmin(input) {
       requireAdmin()
       await wait(250)

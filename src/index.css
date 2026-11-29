@@ -277,3 +277,24 @@
   85% { opacity: var(--o, 0.6); }
   100% { transform: translate3d(var(--drift, 0px), -110vh, 0); opacity: 0; }
 }
+
+/* Impressão (comandas) */
+@media print {
+  :root {
+    /* com color-scheme dark o Chrome pinta as margens da página de escuro */
+    color-scheme: light;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .grain::before,
+  [data-sonner-toaster] {
+    display: none !important;
+  }
+}
