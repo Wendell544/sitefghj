@@ -27,8 +27,8 @@ export function resolveSiteUrl(env: Record<string, string>) {
   return url.replace(/\/+$/, '')
 }
 
-function jsonLd(siteUrl: string) {
-  const image = siteUrl ? `${siteUrl}/og-image.jpg` : '/og-image.jpg'
+function jsonLd(siteUrl: string, base: string) {
+  const image = siteUrl ? `${siteUrl}/og-image.jpg` : `${base}og-image.jpg`
   const data = {
     '@context': 'https://schema.org',
     '@type': 'Dentist',
@@ -37,7 +37,7 @@ function jsonLd(siteUrl: string) {
     description: SEO_ROUTES['/'].description,
     slogan: CLINIC.slogan,
     image,
-    logo: siteUrl ? `${siteUrl}/icon-512.png` : '/icon-512.png',
+    logo: siteUrl ? `${siteUrl}/icon-512.png` : `${base}icon-512.png`,
     ...(siteUrl ? { url: siteUrl, '@id': `${siteUrl}/#clinica` } : {}),
     telephone: '+55-83-99623-7823',
     priceRange: '$$',
@@ -76,9 +76,9 @@ function jsonLd(siteUrl: string) {
   return `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`
 }
 
-function headBlock(path: string, entry: SeoEntry, siteUrl: string) {
+function headBlock(path: string, entry: SeoEntry, siteUrl: string, base: string) {
   const url = siteUrl ? `${siteUrl}${path === '/' ? '/' : path}` : ''
-  const image = siteUrl ? `${siteUrl}/og-image.jpg` : '/og-image.jpg'
+  const image = siteUrl ? `${siteUrl}/og-image.jpg` : `${base}og-image.jpg`
   const tags = [
     `<title>${escapeAttr(entry.title)}</title>`,
     `<meta name="description" content="${escapeAttr(entry.description)}" />`,
@@ -104,7 +104,7 @@ function headBlock(path: string, entry: SeoEntry, siteUrl: string) {
     `<meta name="twitter:title" content="${escapeAttr(entry.title)}" />`,
     `<meta name="twitter:description" content="${escapeAttr(entry.description)}" />`,
     `<meta name="twitter:image" content="${escapeAttr(image)}" />`,
-    path === '/' ? jsonLd(siteUrl) : '',
+    path === '/' ? jsonLd(siteUrl, base) : '',
   ].filter(Boolean)
   return `${START}\n    ${tags.join('\n    ')}\n    ${END}`
 }
@@ -119,7 +119,7 @@ export function seoPlugin(siteUrl: string): Plugin {
     transformIndexHtml: {
       order: 'pre',
       handler(html) {
-        return html.replace('<!-- seo -->', headBlock('/', SEO_ROUTES['/'], siteUrl))
+        return html.replace('<!-- seo -->', headBlock('/', SEO_ROUTES['/'], siteUrl, config.base))
       },
     },
     closeBundle() {
@@ -130,7 +130,7 @@ export function seoPlugin(siteUrl: string): Plugin {
 
       for (const [path, entry] of Object.entries(SEO_ROUTES) as [string, SeoEntry][]) {
         if (path === '/') continue
-        const html = base.replace(pattern, headBlock(path, entry, siteUrl))
+        const html = base.replace(pattern, headBlock(path, entry, siteUrl, config.base))
         const dir = join(outDir, path.slice(1))
         mkdirSync(dir, { recursive: true })
         // /tratamentos/index.html e /tratamentos.html: funciona na Vercel, Netlify e hospedagens comuns
@@ -138,7 +138,11 @@ export function seoPlugin(siteUrl: string): Plugin {
         writeFileSync(join(outDir, `${path.slice(1)}.html`), html)
       }
 
-      const robots = ['User-agent: *', 'Allow: /', 'Disallow: /admin', '']
+      // GitHub Pages não tem "rewrite": o 404.html abre o app e o roteador mostra a página certa
+      // (ex.: /admin, /admin/comandas…). Na Vercel/Netlify o fallback é feito pela configuração.
+      writeFileSync(join(outDir, '404.html'), base)
+
+      const robots = ['User-agent: *', 'Allow: /', `Disallow: ${config.base}admin`, '']
       if (siteUrl) robots.push(`Sitemap: ${siteUrl}/sitemap.xml`, '')
       writeFileSync(join(outDir, 'robots.txt'), robots.join('\n'))
 

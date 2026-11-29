@@ -115,7 +115,27 @@ npm run lint      # análise estática (oxlint)
 - Um índice único parcial impede dois agendamentos no mesmo horário; **cancelar libera o horário**.
 - O total da comanda é recalculado no próprio banco a partir dos itens.
 
-## 3. Publicar (Vercel ou Netlify)
+## 3. Publicar
+
+> ⚠️ O GitHub Pages **não executa** o código-fonte: se ele publicar a branch diretamente
+> (“Deploy from a branch”), o site aparece **todo preto**. Ele precisa publicar o resultado do
+> build — é isso que o workflow [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml) faz.
+
+### Opção A — GitHub Pages (grátis, repositório público)
+
+1. No repositório: **Settings → Pages → Build and deployment → Source: “GitHub Actions”**.
+2. Vá em **Actions → “Publicar no GitHub Pages” → Run workflow** (ou faça qualquer push).
+   Em 1–2 minutos o site fica no ar em `https://SEU-USUARIO.github.io/NOME-DO-REPOSITORIO/`.
+3. Para ligar o banco de dados: **Settings → Secrets and variables → Actions → aba Variables →
+   New repository variable** e crie `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`
+   (e `VITE_SITE_URL` se usar domínio próprio). Depois rode o workflow de novo.
+
+O workflow ajusta sozinho o caminho `/NOME-DO-REPOSITORIO/` e gera um `404.html` para os links
+diretos (ex.: `/admin`) funcionarem.
+**Atenção:** no plano gratuito, o GitHub Pages **só funciona com repositório público**. Se for
+deixar o repositório privado, use a opção B (ou o plano GitHub Pro).
+
+### Opção B — Vercel ou Netlify (grátis, funciona com repositório privado) — recomendado
 
 O repositório já tem [`vercel.json`](vercel.json) e [`netlify.toml`](netlify.toml).
 
@@ -125,9 +145,7 @@ adicione `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` e `VITE_SITE_URL` → **D
 **Netlify:** *Add new site → Import an existing project* → escolha o repositório → em
 *Site configuration → Environment variables* adicione as mesmas variáveis → **Deploy**.
 
-A cada `git push` na branch principal o site é publicado de novo automaticamente.
-Depois, em **Supabase → Authentication → URL Configuration**, coloque o domínio do site em
-*Site URL*.
+A cada `git push` o site é publicado de novo automaticamente.
 
 ## 4. Personalizar
 
@@ -177,7 +195,8 @@ são marcadas como “Ilustração”).
       paciente** (Resolução CFO 196/2019 e LGPD).
 - [ ] Depoimentos reais em `src/data/testimonials.ts` e `TESTIMONIALS_ARE_SAMPLES = false`
       (enquanto for `true`, o site avisa que os depoimentos são ilustrativos).
-- [ ] Repositório do GitHub como **privado** (Settings → General → Danger Zone → Change visibility).
+- [ ] Repositório do GitHub como **privado** (Settings → General → Danger Zone → Change visibility) —
+      só se publicar pela Vercel/Netlify (o GitHub Pages gratuito exige repositório público).
 - [ ] Fazer um agendamento de teste pelo celular e conferir no painel.
 
 ## Estrutura

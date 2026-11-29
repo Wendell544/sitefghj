@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" style="background: #0b0f1a">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -12,14 +12,47 @@
     <link rel="manifest" href="/site.webmanifest" />
     <!-- seo -->
   </head>
-  <body>
-    <div id="root"></div>
-    <noscript>
-      <div style="font-family: system-ui, sans-serif; color: #f5f1e8; background: #0b0f1a; padding: 32px; text-align: center">
-        <p>Para agendar sua avaliação, ative o JavaScript do navegador ou fale conosco pelo WhatsApp:</p>
-        <p><a style="color: #c9a86a" href="https://wa.me/5583996237823">(83) 9 9623-7823</a></p>
+  <body style="margin: 0; background: #0b0f1a">
+    <div id="root">
+      <!-- Tela de abertura: aparece enquanto o site carrega (e se o navegador não conseguir carregá-lo) -->
+      <div
+        style="min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; box-sizing: border-box; text-align: center; color: #f5f1e8; background: radial-gradient(ellipse 60% 45% at 50% 0%, rgba(201, 168, 106, 0.16), transparent 70%), #0b0f1a"
+      >
+        <svg width="46" height="52" viewBox="0 0 64 72" aria-hidden="true">
+          <path
+            d="M20 6C13 6 7 11 7 20c0 7 2.5 12 4.5 18 2 6 2.5 14 4.5 22 1.2 5 5.5 6 7.5 1 2-6 3-15 8.5-15s6.5 9 8.5 15c2 5 6.3 4 7.5-1 2-8 2.5-16 4.5-22 2-6 4.5-11 4.5-18 0-9-6-14-13-14-5 0-8 2.5-12 2.5S25 6 20 6Z"
+            fill="none"
+            stroke="#C9A86A"
+            stroke-width="2.6"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <div style="font-family: Georgia, 'Times New Roman', serif; font-size: 38px; font-weight: 600">
+          Dental<span style="font-style: italic; color: #c9a86a">Clin</span>
+        </div>
+        <div style="font: 600 11px/1 system-ui, -apple-system, sans-serif; letter-spacing: 0.34em; text-transform: uppercase; color: #c9a86a">
+          Clínica Odontológica
+        </div>
+        <p id="boot-msg" style="margin: 10px 0 0; max-width: 320px; font: 14px/1.5 system-ui, -apple-system, sans-serif; color: #aea897">
+          Carregando…
+        </p>
+        <a
+          id="boot-wa"
+          href="https://wa.me/5583996237823"
+          style="display: none; margin-top: 4px; padding: 12px 22px; border-radius: 999px; background: #c9a86a; color: #0b0f1a; font: 600 14px system-ui, -apple-system, sans-serif; text-decoration: none"
+          >Falar no WhatsApp: (83) 9 9623-7823</a
+        >
       </div>
-    </noscript>
+    </div>
+    <script>
+      // Se o site não abrir em alguns segundos (navegador muito antigo, falha de conexão…), orienta o visitante.
+      setTimeout(function () {
+        var msg = document.getElementById('boot-msg')
+        var wa = document.getElementById('boot-wa')
+        if (msg) msg.textContent = 'Não foi possível carregar o site agora. Atualize a página ou fale conosco pelo WhatsApp.'
+        if (wa) wa.style.display = 'inline-block'
+      }, 12000)
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -15,9 +15,12 @@ const Contact = lazy(() => import('@/pages/Contact'))
 const Booking = lazy(() => import('@/pages/Booking'))
 const AdminRoutes = lazy(() => import('@/admin/AdminRoutes'))
 
+/** "/" na Vercel/Netlify · "/sitefghj" no GitHub Pages */
+const ROUTER_BASENAME = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/'
+
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={ROUTER_BASENAME}>
       <MotionConfig reducedMotion="user">
         <Routes>
           <Route element={<PublicLayout />}>
