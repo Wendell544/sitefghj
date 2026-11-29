@@ -6,7 +6,7 @@ import { clinicWhatsAppUrl } from '@/lib/whatsapp'
 import { cn } from '@/lib/utils'
 
 /** Botão flutuante de WhatsApp com pulso dourado. */
-export function WhatsAppFloat({ raised = false }: { raised?: boolean }) {
+export function WhatsAppFloat({ hideOnMobile = false }: { hideOnMobile?: boolean }) {
   const [bubble, setBubble] = useState(false)
 
   useEffect(() => {
@@ -37,8 +37,8 @@ export function WhatsAppFloat({ raised = false }: { raised?: boolean }) {
   return (
     <div
       className={cn(
-        'fixed right-4 z-40 flex items-end gap-3 transition-[bottom] duration-500 sm:right-6',
-        raised ? 'bottom-[calc(6.5rem+env(safe-area-inset-bottom))]' : 'bottom-[calc(1.25rem+env(safe-area-inset-bottom))] sm:bottom-6',
+        'fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] right-4 z-40 items-end gap-3 sm:bottom-6 sm:right-6',
+        hideOnMobile ? 'hidden sm:flex' : 'flex',
       )}
     >
       <AnimatePresence>

@@ -3,8 +3,11 @@ import { motion } from 'framer-motion'
 import { FloatingElements, GoldDust } from '@/components/effects/FloatingElements'
 import { EASE_LUX } from '@/components/effects/Reveal'
 import { Eyebrow } from '@/components/layout/SectionHeading'
+import { cn } from '@/lib/utils'
 
 type PageHeroProps = {
+  /** Versão mais baixa (usada no agendamento, para o formulário aparecer logo) */
+  compact?: boolean
   eyebrow: string
   title: ReactNode
   description?: ReactNode
@@ -12,9 +15,14 @@ type PageHeroProps = {
 }
 
 /** Cabeçalho das páginas internas. */
-export function PageHero({ eyebrow, title, description, children }: PageHeroProps) {
+export function PageHero({ compact = false, eyebrow, title, description, children }: PageHeroProps) {
   return (
-    <section className="relative isolate overflow-hidden pb-16 pt-36 sm:pb-20 sm:pt-44">
+    <section
+      className={cn(
+        'relative isolate overflow-hidden',
+        compact ? 'pb-10 pt-28 sm:pb-14 sm:pt-36' : 'pb-16 pt-36 sm:pb-20 sm:pt-44',
+      )}
+    >
       <div
         aria-hidden
         className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_70%_60%_at_50%_0%,rgb(201_168_106/0.16),transparent_70%)]"
@@ -30,7 +38,10 @@ export function PageHero({ eyebrow, title, description, children }: PageHeroProp
           initial={{ opacity: 0, y: 26 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 1, delay: 0.08, ease: EASE_LUX }}
-          className="mt-6 max-w-4xl text-balance text-[2.9rem] font-medium leading-[1.02] text-pearl sm:text-6xl lg:text-7xl"
+          className={cn(
+            'mt-6 max-w-4xl text-balance font-medium leading-[1.02] text-pearl',
+            compact ? 'text-[2.6rem] sm:text-6xl' : 'text-[2.9rem] sm:text-6xl lg:text-7xl',
+          )}
         >
           {title}
         </motion.h1>

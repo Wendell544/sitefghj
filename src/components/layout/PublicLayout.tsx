@@ -47,7 +47,7 @@ export function PublicLayout() {
         </motion.main>
       </AnimatePresence>
       <Footer />
-      <WhatsAppFloat raised={location.pathname === '/agendamento'} />
+      <WhatsAppFloat hideOnMobile={location.pathname === '/agendamento'} />
       <GoldCursor />
     </div>
   )
