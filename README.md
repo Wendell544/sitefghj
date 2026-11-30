@@ -3,9 +3,9 @@
 Site de luxo + agendamento online + painel administrativo da **Dental Clin**, clínica do
 **Dr. Klefeson de Oliveira** em **Catolé do Rocha – PB**.
 
-![Página inicial](docs/home.jpg)
+![Página inicial — dente 3D interativo](docs/home.jpg)
 
-![Simulador de sorriso](docs/simulador.jpg)
+![Transformação do sorriso guiada pela rolagem (antes → depois)](docs/transformacao.jpg)
 
 | Agendamento (celular) | Painel — linha do tempo | Comanda impressa |
 | --- | --- | --- |
@@ -13,34 +13,40 @@ Site de luxo + agendamento online + painel administrativo da **Dental Clin**, cl
 
 ## O que tem no projeto
 
-**Site (público) — feito para a pessoa interagir**
+**Site (público) — refeito do zero: interativo de verdade e leve**
 
-- **Apresentação de abertura** (celular e PC): o dente dourado se desenha, a marca surge, três frases
-  em sequência e uma "cortina" abre revelando o site. Toca uma vez por visita na página inicial e
-  pode ser pulada (botão, toque ou Esc/Enter).
-- **Início** — hero com palavra que troca sozinha e **dente que dá para arrastar/girar** (solta
-  brilhos dourados ao toque), inclinação 3D com parallax, auroras e holofote que segue o cursor;
-  números animados; **explorador de tratamentos** em abas que avançam sozinhas (com barra de
-  progresso, pausa ao passar o mouse, deslizar no celular); **simulador de sorriso** (marque o que
-  incomoda → veja o "antes" → "com tratamento" → ajuste a cor → tratamentos indicados com atalho
-  para agendar); antes/depois arrastável; **experiência em formato de apresentação** guiada pela
-  rolagem; cirurgia ortognática e chamada final com botões magnéticos.
-- **Tratamentos** — 8 cards com inclinação 3D + holofote, detalhes em janela animada, benefícios,
-  indicações, botão de agendar e dúvidas frequentes.
-- **Resultados** — galeria antes/depois com divisor arrastável (mouse, toque e teclado) e filtros.
-- **Sobre** — Dr. Klefeson, missão/visão/valores e estrutura da clínica.
-- **Contato** — WhatsApp, Instagram, Threads, "copiar número" e "ligar agora", horários com
-  "aberto agora", mensagem rápida que abre pronta no WhatsApp e mapa com rota.
+- **Apresentação de abertura** (celular e PC): contador 000 → 100, dente desenhado em traço
+  dourado, letras da marca subindo e uma cortina que revela o site. Espera de verdade as fontes e o
+  dente 3D ficarem prontos (com limite de tempo), toca uma vez por visita e pode ser pulada.
+- **Dente 3D em WebGL** no topo: porcelana polida com raízes douradas, gerado por código (sem
+  arquivos de modelo) num Web Worker. Arraste para girar (com inércia), o mouse inclina, o toque faz
+  um brilho atravessar o dente e a rolagem o gira e afasta. Só desenha enquanto aparece na tela e tem
+  um **regulador de desempenho**: se o aparelho não acompanhar, reduz a resolução e, se preciso,
+  troca por um dente em vetor — o site nunca trava por causa do 3D.
+- **Início** em formato de apresentação: título gigante que sobe linha a linha, letreiro que acelera
+  com a velocidade da rolagem, manifesto que "acende" palavra por palavra, **tratamentos em cartões
+  empilhados**, **transformação do sorriso fixa na tela** (manchas somem, dentes alinham, espaços
+  fecham, brilho final — etapas clicáveis), antes/depois arrastável, jornada que acende etapa por
+  etapa, apresentação do Dr. Klefeson e perguntas frequentes.
+- **Tratamentos** — lista grande e interativa: no computador, uma prévia com a arte do tratamento
+  segue o mouse; cada item abre com descrição, benefícios, indicação e botão de agendar
+  (links `#tratamento` abrem o item certo). Faixa da parceria com o Hospital Geral da Paraíba.
+- **Resultados** — antes/depois com divisor arrastável (mouse, toque e teclado) e filtros.
+- **Sobre** — Dr. Klefeson, princípios do atendimento e texto que acende com a rolagem.
+- **Contato** — número gigante com "copiar" e "ligar", Instagram, horários com "aberto agora" e o
+  dia de hoje destacado, mensagem rápida que abre pronta no WhatsApp e **mapa que só carrega quando
+  a pessoa pede** (página leve e nada vai ao Google antes disso).
 - **Agendamento** — tratamento → data (domingo fechado, dias lotados/bloqueados desativados) →
-  horário (08h–18h sem 12h; sábado até 11h; só horários livres) → dados → confirmação com
-  explosão de brilhos, resumo no WhatsApp e arquivo de agenda (.ics).
-- **Micro-interações em tudo**: botões com elevação e clique físico (`scale(0.97)`), curva
-  `cubic-bezier(0.16, 1, 0.3, 1)`, cards com holofote e borda iluminada que seguem o mouse/dedo,
-  menu com pílula deslizante, cursor dourado com rótulos ("Arraste", "Ver"), toasts animados,
-  vibração curta no celular (Android) e barra de progresso de leitura.
-- **Desempenho e acessibilidade**: animações só com `transform`/`opacity` (60 fps), entrada ao
-  rolar com um único `IntersectionObserver`, páginas carregadas sob demanda e tudo respeita
-  "reduzir movimento" do sistema. Sem depoimentos inventados.
+  horário (08h–18h sem 12h; sábado até 11h; só horários livres) → dados → confirmação com "check"
+  desenhado e faíscas douradas, resumo no WhatsApp e arquivo de agenda (.ics).
+- **Em todo o site**: transição entre páginas com cortina dourada/azul (e pré-carregamento ao passar
+  o mouse nos links), rolagem suave com inércia no computador, cursor personalizado com rótulos
+  ("Arraste", "WhatsApp"), botões magnéticos com texto que rola no hover e clique físico
+  (`scale(0.97)`), cabeçalho que se esconde ao descer e volta ao subir, menu em tela cheia no celular
+  e rodapé com letreiro gigante.
+- **Desempenho**: só `transform`/`opacity` em movimento, nada de `backdrop-filter` nem desfoque
+  animado, um único relógio (`gsap.ticker`) para tudo, animações contínuas só enquanto visíveis,
+  páginas carregadas sob demanda e tudo respeita "reduzir movimento". Sem depoimentos inventados.
 - Identidade de luxo: azul-marinho `#0B0F1A`, dourado champanhe `#C9A86A`, branco perolado
   `#F5F1E8`, Cormorant Garamond + Manrope. 100% responsivo (prioridade celular).
 
@@ -63,8 +69,23 @@ Site de luxo + agendamento online + painel administrativo da **Dental Clin**, cl
 
 ## Stack
 
-React 19 · Vite 8 · TypeScript · Tailwind CSS 4 · shadcn/ui (Radix) · Framer Motion ·
-Supabase (Postgres, Auth, RLS, Realtime) · deploy na Vercel ou Netlify.
+React 19 · Vite 8 · TypeScript · Tailwind CSS 4 · GSAP (ScrollTrigger + SplitText) · Lenis ·
+WebGL puro (sem bibliotecas) · shadcn/ui (Radix) e Framer Motion no painel · Supabase (Postgres,
+Auth, RLS, Realtime) · deploy no GitHub Pages, Vercel ou Netlify.
+
+### Desempenho (medido)
+
+Rolando a página inicial inteira num navegador sem placa de vídeo, com a CPU 4× mais lenta para
+simular aparelhos modestos (comparação com a versão anterior do site):
+
+| Perfil | Antes | Agora (dente em vetor) | Agora (dente 3D desenhado pela CPU) |
+| --- | --- | --- | --- |
+| Celular (CPU 4×) | 52,8 fps · 13% quadros atrasados | 59,9 fps · 0,2% | 58,4 fps · 2,7% |
+| Computador | 45 fps · 27% · 4 travadas | 59,8 fps · 0,3% · 0 travadas | 57,3 fps · 4,7% · 0 travadas |
+| Notebook fraco (CPU 4×) | 29,6 fps · 70% · 28 travadas | 58,8 fps · 2,1% · 0 travadas | 52,7 fps · 10,8% |
+
+JavaScript da página inicial: 195 KB → 188 KB (gzip), mesmo com o 3D. Em aparelhos reais o dente é
+desenhado pela placa de vídeo (custo mínimo); `?webgl=0` no endereço mostra a versão em vetor.
 
 ---
 
@@ -176,7 +197,8 @@ A cada `git push` o site é publicado de novo automaticamente.
 | Perguntas frequentes | [`src/data/faq.ts`](src/data/faq.ts) |
 | Título/descrição de cada página (SEO) | [`src/seo/routes.ts`](src/seo/routes.ts) |
 | Regras de horário | [`src/lib/schedule.ts`](src/lib/schedule.ts) **e** a função `clinic_slots` no SQL |
-| Cores e fontes | [`src/index.css`](src/index.css) |
+| Cores e fontes | [`src/index.css`](src/index.css) e [`src/site/site.css`](src/site/site.css) |
+| Textos da página inicial | [`src/site/home/`](src/site/home) (uma seção por arquivo) |
 
 Enquanto as fotos não forem adicionadas, o site mostra artes e ilustrações (as de antes/depois
 são marcadas como “Ilustração”).
@@ -219,7 +241,14 @@ são marcadas como “Ilustração”).
 ```
 src/
   admin/            painel (/admin): login, agenda, bloqueios, procedimentos, comandas, impressão
-  components/       layout, efeitos (reveal, holofote, magnético, parallax, cursor…), abertura, UI (shadcn), agendamento
+  site/             site público
+    motion/         GSAP, rolagem suave, transição de páginas, revelações, cursor e ímã
+    webgl/          dente 3D: geometria procedural, worker e renderizador
+    home/           seções da página inicial
+    layout/         cabeçalho, rodapé, abertura, botão do WhatsApp
+    ui/             botão, ilustrações, comparador antes/depois, sorriso animado
+    booking/        etapas, calendário e confirmação do agendamento
+  components/       marca (logo/ícones), UI do painel (shadcn) e ilustração de sorriso
   data/             conteúdo: tratamentos, resultados, FAQ
   lib/              clínica, agenda/horários, datas, Supabase, API, modo demonstração, formatação
   pages/            páginas do site
