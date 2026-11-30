@@ -1,5 +1,6 @@
 import { lazy } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
+import { MotionConfig } from 'framer-motion'
 import { AuthProvider } from '@/admin/AuthProvider'
 import { RequireAdmin } from '@/admin/RequireAdmin'
 import { AdminLayout } from '@/admin/AdminLayout'
@@ -15,6 +16,8 @@ const ComandaPrint = lazy(() => import('@/admin/pages/ComandaPrint'))
 /** Rotas do painel administrativo (/admin/*), carregadas sob demanda. */
 export default function AdminRoutes() {
   return (
+    // O framer-motion fica só no painel (o site público usa GSAP); respeita "reduzir movimento"
+    <MotionConfig reducedMotion="user">
     <AuthProvider>
       <Routes>
         <Route path="login" element={<AdminLogin />} />
@@ -32,5 +35,6 @@ export default function AdminRoutes() {
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Routes>
     </AuthProvider>
+    </MotionConfig>
   )
 }
