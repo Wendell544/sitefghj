@@ -1,5 +1,6 @@
 import { AnimatedCounter } from '@/components/effects/AnimatedCounter'
 import { StaggerGroup, StaggerItem } from '@/components/effects/Reveal'
+import { SpotlightCard } from '@/components/effects/Spotlight'
 import { CLINIC } from '@/lib/clinic'
 import { TREATMENTS } from '@/data/treatments'
 
@@ -18,19 +19,22 @@ export function Stats() {
           <StaggerItem
             key={s.label}
             className={[
-              'relative flex flex-col items-center px-3 py-10 text-center sm:py-14',
+              'relative',
               i % 2 === 0 ? 'border-r border-gold/10' : '',
               i < 2 ? 'border-b border-gold/10 lg:border-b-0' : '',
               i === 1 ? 'lg:border-r' : '',
             ].join(' ')}
           >
-            <AnimatedCounter
-              value={s.value}
-              suffix={s.suffix}
-              className="text-gold-gradient font-display text-5xl font-semibold leading-none sm:text-6xl"
-            />
-            <span className="mt-3 text-[13px] font-bold uppercase tracking-[0.2em] text-pearl">{s.label}</span>
-            <span className="mt-1 text-[13px] text-muted-foreground">{s.detail}</span>
+            {/* Cada número reage ao cursor/toque com um holofote suave */}
+            <SpotlightCard edge={false} size={320} className="flex h-full flex-col items-center overflow-hidden px-3 py-10 text-center sm:py-14">
+              <AnimatedCounter
+                value={s.value}
+                suffix={s.suffix}
+                className="text-gold-gradient font-display text-5xl font-semibold leading-none sm:text-6xl"
+              />
+              <span className="mt-3 text-[13px] font-bold uppercase tracking-[0.2em] text-pearl">{s.label}</span>
+              <span className="mt-1 text-[13px] text-muted-foreground">{s.detail}</span>
+            </SpotlightCard>
           </StaggerItem>
         ))}
       </StaggerGroup>

@@ -7,6 +7,7 @@ import { WhatsAppFloat } from '@/components/layout/WhatsAppFloat'
 import { GoldCursor } from '@/components/effects/GoldCursor'
 import { ScrollProgress } from '@/components/effects/ScrollProgress'
 import { PageLoader } from '@/components/layout/PageLoader'
+import { IntroProvider } from '@/components/intro/IntroContext'
 
 /** Congela o conteúdo da rota que está saindo para a animação de transição. */
 function FrozenOutlet() {
@@ -19,6 +20,7 @@ export function PublicLayout() {
   const location = useLocation()
 
   return (
+    <IntroProvider>
     <div className="grain relative flex min-h-dvh flex-col">
       <a
         href="#conteudo"
@@ -50,5 +52,6 @@ export function PublicLayout() {
       <WhatsAppFloat hideOnMobile={location.pathname === '/agendamento'} />
       <GoldCursor />
     </div>
+    </IntroProvider>
   )
 }

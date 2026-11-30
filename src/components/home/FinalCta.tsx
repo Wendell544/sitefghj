@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { WhatsAppIcon } from '@/components/brand/icons'
 import { FloatingElements, GoldDust } from '@/components/effects/FloatingElements'
 import { Reveal } from '@/components/effects/Reveal'
+import { Magnetic } from '@/components/effects/Magnetic'
 import { Eyebrow, GoldItalic } from '@/components/layout/SectionHeading'
 import { clinicWhatsAppUrl } from '@/lib/whatsapp'
 
@@ -33,18 +34,22 @@ export function FinalCta({
             {description}
           </p>
           <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <Button asChild size="lg" className="w-full sm:w-auto">
-              <Link to="/agendamento">
-                <CalendarDays />
-                Agendar avaliação
-              </Link>
-            </Button>
-            <Button asChild size="lg" variant="outline" className="w-full sm:w-auto">
-              <a href={clinicWhatsAppUrl()} target="_blank" rel="noopener noreferrer">
-                <WhatsAppIcon className="size-[18px] text-gold" />
-                Falar no WhatsApp
-              </a>
-            </Button>
+            <Magnetic className="w-full sm:w-auto">
+              <Button asChild size="lg" className="w-full">
+                <Link to="/agendamento">
+                  <CalendarDays />
+                  Agendar avaliação
+                </Link>
+              </Button>
+            </Magnetic>
+            <Magnetic className="w-full sm:w-auto">
+              <Button asChild size="lg" variant="outline" className="w-full">
+                <a href={clinicWhatsAppUrl()} target="_blank" rel="noopener noreferrer">
+                  <WhatsAppIcon className="size-[18px] text-gold" />
+                  Falar no WhatsApp
+                </a>
+              </Button>
+            </Magnetic>
           </div>
         </div>
       </Reveal>

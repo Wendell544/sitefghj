@@ -16,6 +16,7 @@ export function Navbar() {
   const [scrolled, setScrolled] = useState(false)
   const [hidden, setHidden] = useState(false)
   const [open, setOpen] = useState(false)
+  const [hovered, setHovered] = useState<string | null>(null)
   const close = () => setOpen(false)
 
   useMotionValueEvent(scrollY, 'change', (y) => {
@@ -55,21 +56,29 @@ export function Navbar() {
               <Logo size="md" className="hidden lg:inline-flex" />
             </Link>
 
-            <ul className="hidden items-center gap-1 lg:flex">
+            {/* Pílula que "desliza" atrás do link sob o mouse (micro-interação estilo Linear) */}
+            <ul className="hidden items-center gap-1 lg:flex" onMouseLeave={() => setHovered(null)}>
               {NAV_LINKS.map((link) => (
-                <li key={link.to}>
+                <li key={link.to} onMouseEnter={() => setHovered(link.to)}>
                   <NavLink
                     to={link.to}
                     end={link.to === '/'}
                     className={({ isActive }) =>
                       cn(
-                        'relative px-4 py-2 text-[13.5px] font-semibold tracking-wide transition-colors',
+                        'relative isolate block rounded-full px-4 py-2 text-[13.5px] font-semibold tracking-wide transition-colors duration-300 ease-lux active:scale-[0.97]',
                         isActive ? 'text-gold-light' : 'text-pearl/75 hover:text-pearl',
                       )
                     }
                   >
                     {({ isActive }) => (
                       <>
+                        {hovered === link.to && (
+                          <motion.span
+                            layoutId="nav-hover"
+                            className="absolute inset-0 -z-10 rounded-full bg-white/[0.06] ring-1 ring-gold/20"
+                            transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                          />
+                        )}
                         {link.label}
                         {isActive && (
                           <motion.span

@@ -9,6 +9,8 @@ export function GoldCursor() {
   const [visible, setVisible] = useState(false)
   const [hovering, setHovering] = useState(false)
   const [pressed, setPressed] = useState(false)
+  /** Texto exibido dentro do anel (ex.: "Arraste") — vem do atributo data-cursor-label */
+  const [label, setLabel] = useState<string | null>(null)
 
   const x = useMotionValue(-200)
   const y = useMotionValue(-200)
@@ -36,6 +38,7 @@ export function GoldCursor() {
     const onOver = (e: PointerEvent) => {
       const target = e.target as Element | null
       setHovering(Boolean(target?.closest?.(INTERACTIVE)))
+      setLabel(target?.closest?.('[data-cursor-label]')?.getAttribute('data-cursor-label') ?? null)
     }
     const onLeave = () => setVisible(false)
     const onDown = () => setPressed(true)
@@ -56,7 +59,7 @@ export function GoldCursor() {
 
   if (!enabled) return null
 
-  const ringSize = hovering ? 58 : 34
+  const ringSize = label ? 84 : hovering ? 58 : 34
 
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 z-[100] hidden md:block">
@@ -79,11 +82,19 @@ export function GoldCursor() {
           height: ringSize,
           opacity: visible ? 1 : 0,
           scale: pressed ? 0.82 : 1,
-          backgroundColor: hovering ? 'rgba(201,168,106,0.14)' : 'rgba(201,168,106,0)',
-          boxShadow: hovering ? '0 0 26px rgba(230,209,161,0.45)' : '0 0 14px rgba(230,209,161,0.25)',
+          backgroundColor: label ? 'rgba(11,15,26,0.72)' : hovering ? 'rgba(201,168,106,0.14)' : 'rgba(201,168,106,0)',
+          boxShadow: hovering || label ? '0 0 26px rgba(230,209,161,0.45)' : '0 0 14px rgba(230,209,161,0.25)',
         }}
         transition={{ type: 'spring', stiffness: 300, damping: 26 }}
-      />
+      >
+        <motion.span
+          className="absolute inset-0 grid place-items-center text-[10px] font-bold uppercase tracking-[0.18em] text-gold-light"
+          animate={{ opacity: label ? 1 : 0, scale: label ? 1 : 0.6 }}
+          transition={{ duration: 0.25 }}
+        >
+          {label}
+        </motion.span>
+      </motion.div>
       {/* Ponto */}
       <motion.div
         className="absolute left-0 top-0 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gold-light shadow-[0_0_10px_2px_rgb(230_209_161/0.8)]"
