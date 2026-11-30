@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronRight } from 'lucide-react'
 import { TOOTH_PATH } from '@/components/brand/ToothMark'
 import { GoldDust } from '@/components/effects/FloatingElements'
-import { EASE_OUT_EXPO, haptic } from '@/lib/motion'
+import { EASE_IN_QUICK, EASE_OUT_EXPO, haptic } from '@/lib/motion'
 
 /**
  * Apresentação de abertura (estilo keynote):
@@ -15,7 +15,12 @@ import { EASE_OUT_EXPO, haptic } from '@/lib/motion'
  * Só usa transform e opacity (60fps também no celular).
  */
 const WORDS = ['Planejamento sob medida.', 'Técnica e sensibilidade artística.', 'Seu novo sorriso começa aqui.']
-const TOTAL_MS = 4100
+
+/** Linha do tempo (ms): traço do logo → marca → uma frase a cada WORD_MS → cortina abre */
+const BRAND_AT = 900
+const WORDS_AT = 1500
+const WORD_MS = 950 // cada frase fica totalmente legível por ~0,6–0,8s, já contando a pausa do fade-through
+const TOTAL_MS = WORDS_AT + WORDS.length * WORD_MS // 4350
 
 type Phase = 'draw' | 'brand' | 'words' | 'exit'
 
@@ -41,10 +46,9 @@ export function IntroPresentation({ onOpen, onFinish }: { onOpen: () => void; on
   // Linha do tempo
   useEffect(() => {
     const timers = [
-      window.setTimeout(() => setPhase((p) => (p === 'exit' ? p : 'brand')), 900),
-      window.setTimeout(() => setPhase((p) => (p === 'exit' ? p : 'words')), 1600),
-      window.setTimeout(() => setWord(1), 2400),
-      window.setTimeout(() => setWord(2), 3200),
+      window.setTimeout(() => setPhase((p) => (p === 'exit' ? p : 'brand')), BRAND_AT),
+      window.setTimeout(() => setPhase((p) => (p === 'exit' ? p : 'words')), WORDS_AT),
+      ...WORDS.slice(1).map((_, i) => window.setTimeout(() => setWord(i + 1), WORDS_AT + (i + 1) * WORD_MS)),
       window.setTimeout(exit, TOTAL_MS),
     ]
     skipRef.current?.focus({ preventScroll: true })
@@ -166,16 +170,18 @@ export function IntroPresentation({ onOpen, onFinish }: { onOpen: () => void; on
         />
 
         <div className="relative mt-7 h-10 w-full max-w-md" aria-live="polite">
-          {/* Crossfade: a frase que sai e a que entra animam juntas, no mesmo lugar */}
+          {/*
+            Fade-through: a frase que sai some rápido (0,2s, curva de saída) e a nova só
+            entra quando ela termina — o texto nunca se sobrepõe no mesmo lugar.
+          */}
           <AnimatePresence initial={false}>
             {phase === 'words' && (
               <motion.p
                 key={word}
                 className="absolute inset-x-0 font-display text-[1.6rem] italic leading-tight text-pearl/90 sm:text-3xl"
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -16 }}
-                transition={{ duration: 0.5, ease: EASE_OUT_EXPO }}
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0, transition: { duration: 0.6, delay: word === 0 ? 0 : 0.2, ease: EASE_OUT_EXPO } }}
+                exit={{ opacity: 0, y: -8, transition: { duration: 0.2, ease: EASE_IN_QUICK } }}
               >
                 {WORDS[word]}
               </motion.p>
