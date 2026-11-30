@@ -74,7 +74,7 @@ export function Hero() {
             <ToothStage className="absolute inset-0" onRenderer={onRenderer} />
             <p
               aria-hidden
-              className="label-caps pointer-events-none absolute bottom-[4%] left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-pearl/15 bg-navy-900/75 px-4 py-2 text-[0.58rem] text-pearl/70 transition-opacity duration-700 lg:bottom-[9%]"
+              className="hero-hint label-caps pointer-events-none absolute bottom-[4%] left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-pearl/15 bg-navy-900/75 px-4 py-2 text-[0.58rem] text-pearl/70 transition-opacity duration-700 lg:bottom-[9%]"
               style={{ opacity: touched ? 0 : 1 }}
             >
               ↔ Arraste para girar

@@ -443,6 +443,13 @@
   .tooth-stage[data-status="ready"] .tooth-stage__canvas {
     opacity: 1;
   }
+  /* sem 3D (versão em vetor): nada de "arraste para girar" */
+  .tooth-stage[data-status="fallback"] .tooth-stage__canvas {
+    pointer-events: none;
+  }
+  .tooth-stage[data-status="fallback"] ~ .hero-hint {
+    display: none;
+  }
   .tooth-stage[data-dragging] .tooth-stage__canvas {
     cursor: grabbing;
   }
