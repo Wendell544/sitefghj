@@ -8,7 +8,7 @@ const TEXT =
 /** Manifesto em fundo pérola: o texto "acende" palavra por palavra conforme a rolagem. */
 export function Manifesto() {
   return (
-    <section className="relative z-10 -mt-8 rounded-t-[2.25rem] bg-pearl text-navy-900 sm:-mt-10 sm:rounded-t-[3rem]" aria-label="Nossa filosofia">
+    <section data-scene-cover className="relative z-10 -mt-8 rounded-t-[2.25rem] bg-pearl text-navy-900 sm:-mt-10 sm:rounded-t-[3rem]" aria-label="Nossa filosofia">
       <div className="site-container py-24 sm:py-36">
         <Reveal y={16} className="flex items-center gap-4">
           <span aria-hidden className="h-px w-10 bg-[var(--gold-ink)]" />

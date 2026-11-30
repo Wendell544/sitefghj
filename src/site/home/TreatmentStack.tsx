@@ -32,7 +32,7 @@ export function TreatmentStack() {
   )
 
   return (
-    <section ref={ref} className="relative bg-navy-900 pb-24 pt-28 text-pearl sm:pb-36 sm:pt-40" aria-labelledby="tratamentos-titulo">
+    <section ref={ref} data-scene="field" className="relative bg-navy-900 pb-24 pt-28 text-pearl sm:pb-36 sm:pt-40" aria-labelledby="tratamentos-titulo">
       <div className="site-container">
         <div className="grid gap-8 lg:grid-cols-[1.4fr_1fr] lg:items-end">
           <div>
@@ -59,6 +59,7 @@ export function TreatmentStack() {
             <div key={t.slug} data-card className="sticky pb-6 sm:pb-10" style={{ top: `calc(5.5rem + ${i * 0.9}rem)` }}>
               <article
                 data-card-inner
+                data-tilt="3"
                 className="relative grid origin-top overflow-hidden rounded-[1.75rem] border border-pearl/10 bg-navy-800 sm:rounded-[2.25rem] lg:min-h-[min(72svh,40rem)] lg:grid-cols-[1.1fr_0.9fr]"
               >
                 <div className="relative z-10 flex flex-col p-7 sm:p-12 lg:p-14">
@@ -79,14 +80,18 @@ export function TreatmentStack() {
                     ))}
                   </ul>
                   <div className="mt-7 flex flex-wrap gap-3 sm:mt-9 lg:mt-auto lg:pt-10">
-                    <Button to={`/agendamento?tratamento=${t.slug}`}>Agendar</Button>
-                    <Button to={`/tratamentos#${t.slug}`} variant="outline">
+                    <Button to={`/agendamento?tratamento=${t.slug}`} magnetic>
+                      Agendar
+                    </Button>
+                    <Button to={`/tratamentos#${t.slug}`} variant="outline" magnetic>
                       Saiba mais
                     </Button>
                   </div>
                 </div>
                 <div className="grid place-items-center border-pearl/10 max-lg:absolute max-lg:right-3 max-lg:top-2 max-lg:size-[4.6rem] sm:max-lg:right-6 sm:max-lg:top-4 sm:max-lg:size-28 lg:relative lg:border-l lg:bg-navy-900/60 lg:p-8">
-                  <TreatmentArt slug={t.slug} className="lg:max-w-[22rem]" />
+                  <div data-parallax="0.12" className="grid w-full place-items-center">
+                    <TreatmentArt slug={t.slug} className="lg:max-w-[22rem]" />
+                  </div>
                 </div>
                 <div data-card-shade aria-hidden className="pointer-events-none absolute inset-0 z-20 bg-navy-950 opacity-0" />
               </article>

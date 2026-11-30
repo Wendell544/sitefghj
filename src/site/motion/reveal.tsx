@@ -62,16 +62,17 @@ export function Reveal({
 }
 
 /**
- * Título que sobe linha por linha por trás de uma máscara (o clássico dos sites premiados).
- * Refaz a divisão sozinho quando a fonte carrega ou a largura muda.
+ * Título que surge LETRA POR LETRA: cada letra sobe de trás de uma máscara (uma por linha),
+ * com um leve giro que assenta no lugar. Refaz a divisão sozinho quando a fonte carrega ou a
+ * largura muda. O texto continua o mesmo para leitores de tela (rótulo no elemento).
  */
 export function SplitReveal({
   as: Tag = 'h2',
   delay = 0,
   start = 'top 86%',
   trigger = 'scroll',
-  stagger = 0.085,
-  duration = 1.3,
+  stagger = 0.022,
+  duration = 1.25,
   className,
   style,
   id,
@@ -85,15 +86,17 @@ export function SplitReveal({
       const el = ref.current
       if (!el || prefersReducedMotion()) return
       SplitText.create(el, {
-        type: 'lines',
+        type: 'lines,words,chars',
         mask: 'lines',
         linesClass: 'split-line',
+        charsClass: 'split-char',
         autoSplit: true,
         onSplit(self) {
-          gsap.set(self.lines, { yPercent: 118 })
+          gsap.set(self.chars, { yPercent: 118, rotate: 7, transformOrigin: '0% 100%' })
           if (!entered) return
-          return gsap.to(self.lines, {
+          return gsap.to(self.chars, {
             yPercent: 0,
+            rotate: 0,
             duration,
             delay,
             stagger,
@@ -163,15 +166,21 @@ export function Counter({
   prefix = '',
   suffix = '',
   duration = 2.2,
+  delay = 0,
+  trigger = 'scroll',
   className,
 }: {
   value: number
   prefix?: string
   suffix?: string
   duration?: number
+  delay?: number
+  /** 'scroll' (padrão): conta ao aparecer · 'enter': conta assim que a página entra (topo) */
+  trigger?: 'scroll' | 'enter'
   className?: string
 }) {
   const ref = useRef<HTMLSpanElement>(null)
+  const entered = usePageEntered()
   const format = (n: number) => `${prefix}${Math.round(n).toLocaleString('pt-BR')}${suffix}`
 
   useGSAP(
@@ -180,17 +189,19 @@ export function Counter({
       if (!el || prefersReducedMotion()) return
       const state = { n: 0 }
       el.textContent = format(0)
+      if (!entered) return
       gsap.to(state, {
         n: value,
         duration,
+        delay,
         ease: 'expo.out',
         onUpdate: () => {
           el.textContent = format(state.n)
         },
-        scrollTrigger: { trigger: el, start: 'top 92%', once: true },
+        scrollTrigger: trigger === 'scroll' ? { trigger: el, start: 'top 92%', once: true } : undefined,
       })
     },
-    { scope: ref, dependencies: [value] },
+    { scope: ref, dependencies: [value, entered], revertOnUpdate: true },
   )
 
   return (

@@ -10,6 +10,8 @@ import { WhatsAppFloat } from '@/site/layout/WhatsAppFloat'
 import { INTRO_KEY, Preloader } from '@/site/layout/Preloader'
 import { loadToothMesh } from '@/site/webgl/load-mesh'
 import { ToothLine } from '@/site/ui/ToothLine'
+import { SceneLayer } from '@/site/scene/SceneLayer'
+import { MotionEnhancer } from '@/site/motion/Enhance'
 
 /** A apresentação só toca na 1ª visita da sessão, na página inicial e sem "reduzir movimento" */
 function shouldPlayIntro(pathname: string) {
@@ -33,6 +35,7 @@ export function SiteLayout() {
   return (
     <SmoothScrollProvider>
       <TransitionProvider initialEntered={!playIntro}>
+        <SceneLayer />
         <a
           href="#conteudo"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[110] focus:rounded-full focus:bg-gold focus:px-5 focus:py-2 focus:text-navy"
@@ -48,6 +51,7 @@ export function SiteLayout() {
         <Footer />
         <WhatsAppFloat />
         <Cursor />
+        <MotionEnhancer />
         {playIntro && <IntroGate />}
       </TransitionProvider>
     </SmoothScrollProvider>

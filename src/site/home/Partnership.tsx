@@ -6,7 +6,7 @@ import { CLINIC } from '@/lib/clinic'
 /** Faixa da parceria hospitalar (cirurgia ortognática) */
 export function Partnership() {
   return (
-    <section className="relative overflow-hidden bg-pearl py-24 text-navy-900 sm:py-36" aria-labelledby="parceria-titulo">
+    <section data-scene-cover className="relative overflow-hidden bg-pearl py-24 text-navy-900 sm:py-36" aria-labelledby="parceria-titulo">
       <div className="site-container grid items-center gap-12 lg:grid-cols-[1.2fr_0.8fr]">
         <div>
           <Reveal y={16} className="flex items-center gap-4">

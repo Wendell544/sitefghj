@@ -40,7 +40,7 @@ export function Orbit() {
   useEffect(() => mount(ref.current, (y) => scroll.scrollTo(y)), [scroll])
 
   return (
-    <section ref={ref} className="orbita orbita--clinic is-live" aria-labelledby={id('t')} style={PARAMS}>
+    <section ref={ref} data-scene="orbit" className="orbita orbita--clinic is-live" aria-labelledby={id('t')} style={PARAMS}>
       <div className="orbita__stage">
         <span className="orbita__word" aria-hidden="true">
           Sorriso

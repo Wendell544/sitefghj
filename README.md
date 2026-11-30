@@ -3,7 +3,11 @@
 Site de luxo + agendamento online + painel administrativo da **Dental Clin**, clínica do
 **Dr. Klefeson de Oliveira** em **Catolé do Rocha – PB**.
 
-![Página inicial — dente 3D interativo](docs/home.jpg)
+![Página inicial — dente de cristal em 3D (cena única atrás do site)](docs/home.jpg)
+
+![A poeira do dente vira uma arcada que se alinha com a rolagem (antes → depois)](docs/arcada.jpg)
+
+![No fim de toda página as partículas voltam e o dente se remonta sobre o letreiro](docs/remontagem.jpg)
 
 ![Transformação do sorriso guiada pela rolagem (antes → depois)](docs/transformacao.jpg)
 
@@ -20,13 +24,21 @@ Site de luxo + agendamento online + painel administrativo da **Dental Clin**, cl
 - **Apresentação de abertura** (celular e PC): contador 000 → 100, dente desenhado em traço
   dourado, letras da marca subindo e uma cortina que revela o site. Espera de verdade as fontes e o
   dente 3D ficarem prontos (com limite de tempo), toca uma vez por visita e pode ser pulada.
-- **Dente 3D em WebGL** no topo: porcelana polida com raízes douradas, gerado por código (sem
-  arquivos de modelo) num Web Worker. Arraste para girar (com inércia), o mouse inclina, o toque faz
-  um brilho atravessar o dente e a rolagem o gira e afasta. Só desenha enquanto aparece na tela e tem
-  um **regulador de desempenho**: se o aparelho não acompanhar, reduz a resolução e, se preciso,
-  troca por um dente em vetor — o site nunca trava por causa do 3D.
-- **Início** em formato de apresentação: título gigante que sobe linha a linha, letreiro que acelera
-  com a velocidade da rolagem, manifesto que "acende" palavra por palavra, **tratamentos em cartões
+- **Uma única cena 3D (Three.js) fixa atrás do site inteiro** — nunca na frente de botões ou
+  textos. Um **dente de cristal** perolado com raízes douradas (transmissão real, reflexo suave,
+  leve iridescência; iluminação de estúdio feita com *lightformers* locais → mapa de ambiente, sem
+  HDR externo), gerado por código num Web Worker. No topo ele flutua e inclina seguindo o mouse
+  (no celular, a inclinação do aparelho e o toque); arrastar gira com inércia, tocar faz um brilho
+  atravessá-lo. Ao descer, **a cena muda a cada seção**: o dente gira e **se desfaz em partículas
+  brilhantes** (cada partícula sai exatamente de onde o cristal se dissolve, com borda dourada) →
+  explosão → poeira que sobe atrás dos tratamentos → **uma arcada de 14 dentes de partículas que
+  se alinha conforme a transformação avança** → anéis em órbita na "Jornada" → poeira calma → e,
+  **no fim de toda página, as partículas voltam e o dente se remonta** sobre o letreiro
+  "Dental Clin". O mouse (ou o dedo) abre caminho entre as partículas e uma luz suave segue o
+  cursor — e o cristal refrata essa luz. Páginas internas abrem com uma nebulosa no canto.
+- **Início** em formato de apresentação: título gigante que surge letra por letra, letreiro que
+  acelera e **curva em "sorriso"** com a velocidade da rolagem, números que contam ao aparecer,
+  manifesto que "acende" palavra por palavra, **tratamentos em cartões
   empilhados**, **transformação do sorriso fixa na tela** (manchas somem, dentes alinham, espaços
   fecham, brilho final — etapas clicáveis), antes/depois arrastável, **a jornada do paciente em
   órbita** (Escuta → Desenho → Prévia → Arte → Retorno, que volta ao começo), apresentação do
@@ -43,10 +55,12 @@ Site de luxo + agendamento online + painel administrativo da **Dental Clin**, cl
   horário (08h–18h sem 12h; sábado até 11h; só horários livres) → dados → confirmação com "check"
   desenhado e faíscas douradas, resumo no WhatsApp e arquivo de agenda (.ics).
 - **Em todo o site**: transição entre páginas com cortina dourada/azul (e pré-carregamento ao passar
-  o mouse nos links), rolagem suave com inércia no computador, cursor personalizado com rótulos
-  ("Arraste", "WhatsApp"), botões magnéticos com texto que rola no hover e clique físico
-  (`scale(0.97)`), cabeçalho que se esconde ao descer e volta ao subir, menu em tela cheia no celular
-  e rodapé com letreiro gigante.
+  o mouse nos links), rolagem suave com inércia no computador ligada às animações, títulos que
+  surgem letra por letra, **cartões que inclinam em 3D sob o mouse com um brilho que segue o
+  cursor**, imagens e ilustrações com **parallax em camadas**, cursor personalizado com **rastro de
+  luz** que cresce sobre botões e links (só no computador), botões magnéticos com texto que rola no
+  hover e clique físico (`scale(0.97)`), botão do WhatsApp com pulso discreto, cabeçalho que se
+  esconde ao descer e volta ao subir, menu em tela cheia no celular e rodapé com letreiro gigante.
 - **Desempenho**: só `transform`/`opacity` em movimento, nada de `backdrop-filter` nem desfoque
   animado, um único relógio (`gsap.ticker`) para tudo, animações contínuas só enquanto visíveis,
   páginas carregadas sob demanda e tudo respeita "reduzir movimento". Sem depoimentos inventados.
@@ -79,7 +93,7 @@ para servir a qualquer marca, onboarding ou funil. Demonstração publicada em `
 ## Stack
 
 React 19 · Vite 8 · TypeScript · Tailwind CSS 4 · GSAP (ScrollTrigger + SplitText) · Lenis ·
-WebGL puro (sem bibliotecas) · shadcn/ui (Radix) e Framer Motion no painel · Supabase (Postgres,
+Three.js (cena 3D, carregada sob demanda) · shadcn/ui (Radix) e Framer Motion no painel · Supabase (Postgres,
 Auth, RLS, Realtime) · deploy no GitHub Pages, Vercel ou Netlify.
 
 ### Desempenho (medido)
@@ -95,6 +109,26 @@ simular aparelhos modestos (comparação com a versão anterior do site):
 
 JavaScript da página inicial: 195 KB → 188 KB (gzip), mesmo com o 3D. Em aparelhos reais o dente é
 desenhado pela placa de vídeo (custo mínimo); `?webgl=0` no endereço mostra a versão em vetor.
+
+**Cena 3D global — orçamento e garantias**
+
+| Item | Valor |
+| --- | --- |
+| Draw calls por quadro | **4** (fundo, passe de transmissão, dente, partículas) — limite pedido: 100 |
+| Triângulos | **≈25 mil** (≈16 mil em aparelhos modestos) — limite: 100 mil |
+| Partículas | 16 mil no computador · 7 mil no celular (uma única chamada) |
+| Resolução | no máximo 1,5× (1,25× em aparelhos modestos) |
+| JavaScript por quadro | menos de 1 ms (só uniforms; posições das seções ficam em cache) |
+| Carregamento | 142 KB (gzip) **depois** do conteúdo, quando o navegador fica ocioso — o texto nunca espera o 3D |
+
+- Para quando a aba fica oculta, quando uma seção clara cobre a tela inteira e com o menu aberto.
+- **Regulador de desempenho**: abaixo de ~40 fps reduz a resolução, depois as partículas e, se
+  ainda pesar, desliga a cena (as seções voltam ao fundo original e o dente vira vetor).
+- **"Reduzir movimento"**: versão calma — nada gira ou flutua sozinho, as formas trocam por
+  esmaecimento e a cena só redesenha quando a página rola.
+- Sem WebGL (ou `?webgl=0`), o site fica exatamente como antes, com o dente em vetor.
+- Textos, telefones, endereço, preços e seções: **idênticos** à versão anterior (comparação
+  automática do texto, rótulos acessíveis, `alt` e links de todas as páginas).
 
 ---
 
@@ -252,8 +286,9 @@ orbita/             componente Órbita independente (HTML + CSS + JS puros) — 
 src/
   admin/            painel (/admin): login, agenda, bloqueios, procedimentos, comandas, impressão
   site/             site público
-    motion/         GSAP, rolagem suave, transição de páginas, revelações, cursor e ímã
-    webgl/          dente 3D: geometria procedural, worker e renderizador
+    motion/         GSAP, rolagem suave, transição de páginas, revelações, cursor, ímã, inclinação e parallax
+    scene/          cena 3D global (Three.js): motor, formas das partículas, capítulos por seção
+    webgl/          geometria procedural do dente (worker) — usada pela cena
     home/           seções da página inicial
     layout/         cabeçalho, rodapé, abertura, botão do WhatsApp
     ui/             botão, ilustrações, comparador antes/depois, sorriso animado

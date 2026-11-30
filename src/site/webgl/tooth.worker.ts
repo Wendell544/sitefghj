@@ -5,12 +5,13 @@
  */
 import { buildToothMesh } from './tooth-geometry'
 
-self.onmessage = (event: MessageEvent<{ cell: number }>) => {
-  const mesh = buildToothMesh(event.data.cell)
+self.onmessage = (event: MessageEvent<{ cell: number; samples: number }>) => {
+  const mesh = buildToothMesh(event.data.cell, event.data.samples)
   ;(self as unknown as DedicatedWorkerGlobalScope).postMessage(mesh, [
     mesh.positions.buffer,
     mesh.normals.buffer,
     mesh.ao.buffer,
     mesh.indices.buffer,
+    mesh.surface.buffer,
   ])
 }

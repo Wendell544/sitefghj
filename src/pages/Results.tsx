@@ -36,7 +36,7 @@ export default function Results() {
         description="Arraste a linha de cada caso para comparar o antes e o depois. Cada plano é individual e respeita o rosto de cada paciente."
       />
 
-      <section className="bg-pearl py-16 text-navy-900 sm:py-24" aria-label="Casos">
+      <section data-scene-cover className="bg-pearl py-16 text-navy-900 sm:py-24" aria-label="Casos">
         <div className="site-container">
           <div className="no-scrollbar -mx-[var(--site-pad)] flex gap-2 overflow-x-auto px-[var(--site-pad)] sm:mx-0 sm:flex-wrap sm:px-0" role="tablist" aria-label="Filtrar por tratamento">
             {RESULT_CATEGORIES.map((c) => (

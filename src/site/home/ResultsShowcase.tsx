@@ -17,7 +17,7 @@ export function ResultsShowcase() {
   const item = CASES[current]
 
   return (
-    <section className="relative bg-pearl py-24 text-navy-900 sm:py-36" aria-labelledby="resultados-titulo">
+    <section data-scene-cover className="relative bg-pearl py-24 text-navy-900 sm:py-36" aria-labelledby="resultados-titulo">
       <div className="site-container">
         <div className="grid gap-8 lg:grid-cols-[1.3fr_1fr] lg:items-end">
           <div>

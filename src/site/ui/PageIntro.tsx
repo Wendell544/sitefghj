@@ -14,7 +14,7 @@ type Props = {
 /** Abertura das páginas internas: rótulo, título que sobe linha a linha e texto de apoio. */
 export function PageIntro({ label, title, description, children, compact = false, className }: Props) {
   return (
-    <section className={cn('relative isolate overflow-hidden bg-navy-900 text-pearl', compact ? 'pb-10 pt-32 sm:pb-14 sm:pt-40' : 'pb-16 pt-36 sm:pb-24 sm:pt-48', className)}>
+    <section data-scene="intro" className={cn('relative isolate overflow-hidden bg-navy-900 text-pearl', compact ? 'pb-10 pt-32 sm:pb-14 sm:pt-40' : 'pb-16 pt-36 sm:pb-24 sm:pt-48', className)}>
       <div aria-hidden className="page-intro-glow pointer-events-none absolute inset-0 -z-10" />
       <div className="site-container grid gap-8 lg:grid-cols-[1.45fr_1fr] lg:items-end lg:gap-16">
         <div>

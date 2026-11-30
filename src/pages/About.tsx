@@ -38,7 +38,7 @@ export default function About() {
 
       <Doctor cta="booking" />
 
-      <section className="bg-pearl py-24 text-navy-900 sm:py-36" aria-labelledby="valores-titulo">
+      <section data-scene-cover className="bg-pearl py-24 text-navy-900 sm:py-36" aria-labelledby="valores-titulo">
         <div className="site-container">
           <Reveal y={16} className="flex items-center gap-4">
             <span aria-hidden className="h-px w-10 bg-[var(--gold-ink)]" />
@@ -49,7 +49,7 @@ export default function About() {
           </SplitReveal>
           <Reveal stagger={0.1} y={40} className="mt-16 grid gap-5 lg:grid-cols-3">
             {VALUES.map((v, i) => (
-              <article key={v.title} className="value-card flex min-h-[18rem] flex-col rounded-[1.75rem] bg-navy-900/[0.04] p-8 sm:p-10">
+              <article key={v.title} data-tilt="7" className="value-card relative flex overflow-hidden min-h-[18rem] flex-col rounded-[1.75rem] bg-navy-900/[0.04] p-8 sm:p-10">
                 <span className="font-display text-6xl leading-none text-[var(--gold-ink)]">0{i + 1}</span>
                 <h3 className="mt-auto pt-10 font-display text-3xl">{v.title}</h3>
                 <p className="mt-3 leading-relaxed text-navy-900/65">{v.text}</p>
@@ -60,15 +60,22 @@ export default function About() {
       </section>
 
       {CLINIC_PHOTOS.length > 0 && (
-        <section className="bg-navy-900 py-24 text-pearl sm:py-36" aria-labelledby="clinica-titulo">
+        <section data-scene="drift" className="bg-navy-900 py-24 text-pearl sm:py-36" aria-labelledby="clinica-titulo">
           <div className="site-container">
             <SplitReveal id="clinica-titulo" className="display-l">
               Um espaço pensado para o seu <em className="text-gold">conforto.</em>
             </SplitReveal>
             <Reveal stagger={0.1} y={50} className="mt-14 grid gap-5 sm:grid-cols-3">
               {CLINIC_PHOTOS.map((p) => (
-                <div key={p.name} className="aspect-[4/5] overflow-hidden rounded-[1.5rem] bg-navy-800">
-                  <img src={p.src} alt="Estrutura da clínica Dental Clin" className="h-full w-full object-cover" loading="lazy" decoding="async" />
+                <div key={p.name} data-tilt="6" className="relative aspect-[4/5] overflow-hidden rounded-[1.5rem] bg-navy-800">
+                  <img
+                    src={p.src}
+                    alt="Estrutura da clínica Dental Clin"
+                    data-parallax="0.08"
+                    className="h-full w-full scale-[1.18] object-cover"
+                    loading="lazy"
+                    decoding="async"
+                  />
                 </div>
               ))}
             </Reveal>
@@ -76,7 +83,7 @@ export default function About() {
         </section>
       )}
 
-      <section className="bg-navy-950 py-24 text-pearl sm:py-36" aria-label="Nosso compromisso">
+      <section data-scene="orbit" className="bg-navy-950 py-24 text-pearl sm:py-36" aria-label="Nosso compromisso">
         <div className="site-container">
           <ScrubText
             text="Mais do que dentes bonitos: *sorrisos* que combinam com quem você é — e que você tem orgulho de mostrar todos os *dias.*"

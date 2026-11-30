@@ -1,0 +1,1225 @@
+/**
+ * Cena 3D única do site (Three.js), fixa atrás de todo o conteúdo.
+ *
+ * Um dente de cristal (transmissão real, reflexos de estúdio feitos com "lightformers" —
+ * sem HDR externo) que, conforme a rolagem, gira, se desfaz em partículas brilhantes,
+ * vira explosão → poeira → arcada (que se alinha) → órbitas → e se remonta no rodapé.
+ *
+ * Orçamento: 4 draw calls (fundo, passe de transmissão, dente, partículas) e ~25 mil
+ * triângulos. Só move uniforms por quadro; nenhuma leitura de layout durante a rolagem
+ * (as posições das seções ficam em cache e são medidas só quando o layout muda).
+ */
+import {
+  AdditiveBlending,
+  BackSide,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  DoubleSide,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  MeshPhysicalMaterial,
+  NeutralToneMapping,
+  PerspectiveCamera,
+  PlaneGeometry,
+  PMREMGenerator,
+  Points,
+  Scene,
+  ShaderMaterial,
+  SphereGeometry,
+  TorusGeometry,
+  Vector2,
+  Vector3,
+  Vector4,
+  WebGLRenderer,
+} from 'three'
+import { gsap, ScrollTrigger } from '@/site/motion/gsap'
+import type { ToothMesh } from '@/site/webgl/tooth-geometry'
+import type { SceneControls } from './store'
+import { buildParticles } from './shapes'
+
+export type EngineOptions = {
+  reducedMotion: boolean
+  /** toque (celular/tablet): menos partículas, inclinação do aparelho, sem antisserrilhado */
+  touch: boolean
+  lowEnd: boolean
+  /** WebGL sem placa de vídeo (só testes automatizados) */
+  allowSoftware: boolean
+  /** Regulador de desempenho ligado (os testes desligam para fotografar em qualidade máxima) */
+  governor: boolean
+  /** Posição da rolagem suave (Lenis), quando ativa — evita ler o DOM a cada quadro */
+  getScrollY: () => number | null
+  onFail: () => void
+}
+
+export type SceneEngine = SceneControls & {
+  /** Resolve depois de compilar os shaders e desenhar o 1º quadro */
+  ready: Promise<void>
+  /** Entrada: as partículas convergem e o cristal se forma */
+  appear: () => void
+  destroy: () => void
+}
+
+// ---------------------------------------------------------------------------
+// GLSL compartilhado: o "mapa de dissolução" do dente. O mesmo cálculo roda no
+// cristal (que some) e nas partículas (que se soltam exatamente ali).
+// ---------------------------------------------------------------------------
+const DISSOLVE = /* glsl */ `
+uniform vec2 uDissolveY;
+float dcHash(vec3 p) {
+  p = fract(p * 0.3183099 + 0.1);
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+float dcNoise(vec3 x) {
+  vec3 i = floor(x);
+  vec3 f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(dcHash(i), dcHash(i + vec3(1.0, 0.0, 0.0)), f.x),
+                 mix(dcHash(i + vec3(0.0, 1.0, 0.0)), dcHash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+             mix(mix(dcHash(i + vec3(0.0, 0.0, 1.0)), dcHash(i + vec3(1.0, 0.0, 1.0)), f.x),
+                 mix(dcHash(i + vec3(0.0, 1.0, 1.0)), dcHash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+}
+// 0 → some primeiro · 1 → some por último (a coroa se desfaz antes das raízes)
+float dcDissolve(vec3 p) {
+  float h = clamp((p.y - uDissolveY.x) * uDissolveY.y, 0.0, 1.0);
+  float n = dcNoise(p * 3.1) * 0.65 + dcNoise(p * 7.7 + 3.7) * 0.35;
+  return clamp(0.58 * n + 0.42 * (1.0 - h), 0.0, 1.0);
+}
+`
+
+const BACKDROP_VERTEX = /* glsl */ `
+varying vec2 vUv;
+void main() {
+  vUv = position.xy * 0.5 + 0.5;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}`
+
+// Fundo: o azul-marinho da marca + brilho dourado atrás do foco, luz gelo e a "lanterna" do cursor.
+// Calculado em sRGB (bate com o CSS) e convertido para linear: o cristal refrata o fundo certo.
+const BACKDROP_FRAGMENT = /* glsl */ `
+uniform vec3 uBase;
+uniform vec3 uGlow;
+uniform float uGlowI;
+uniform vec3 uIce;
+uniform float uIceI;
+uniform vec3 uCursor;
+uniform vec4 uHalo;
+uniform vec2 uRes;
+uniform float uTime;
+varying vec2 vUv;
+void main() {
+  float aspect = uRes.x / uRes.y;
+  vec2 g = (vUv - uGlow.xy) * vec2(aspect, 1.0);
+  vec2 i = (vUv - uIce.xy) * vec2(aspect, 1.0);
+  vec2 c = (vUv - uCursor.xy) * vec2(aspect, 1.0);
+  vec3 gold = vec3(0.788, 0.659, 0.416);
+  vec3 ice = vec3(0.74, 0.84, 0.95);
+  vec3 col = uBase;
+  col = mix(col, gold, exp(-dot(g, g) / (uGlow.z * uGlow.z)) * uGlowI * 0.16);
+  col = mix(col, ice, exp(-dot(i, i) / (uIce.z * uIce.z)) * uIceI * 0.075);
+  col = mix(col, ice, exp(-dot(c, c) * 26.0) * uCursor.z * 0.085);
+  vec2 h = (vUv - uHalo.xy) * vec2(aspect, 1.0);
+  float halo = exp(-dot(h, h) / (uHalo.z * uHalo.z));
+  col = mix(col, vec3(0.97, 0.93, 0.85), halo * halo * uHalo.w * 0.3 + halo * uHalo.w * 0.12);
+  vec2 v = vUv - 0.5;
+  col *= 1.0 - dot(v, v) * 0.32;
+  gl_FragColor = sRGBTransferEOTF(vec4(col, 1.0));
+  #include <colorspace_fragment>
+  // pontilhado de 1/255: degradês escuros sem "faixas"
+  gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy + uTime, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+}`
+
+const POINTS_VERTEX = /* glsl */ `
+${DISSOLVE}
+uniform mat4 uToothM;
+uniform vec3 uToothPos;
+uniform float uToothSize;
+uniform float uThreshold;
+uniform vec4 uFromA;
+uniform float uFromB;
+uniform vec4 uToA;
+uniform float uToB;
+uniform float uMix;
+uniform float uAlign;
+uniform float uArchYaw;
+uniform vec3 uShape;
+uniform vec2 uView;
+uniform float uTime;
+uniform float uMotion;
+uniform vec3 uMouse;
+uniform float uAspect;
+uniform float uKick;
+uniform float uSize;
+uniform float uPR;
+uniform float uOpacity;
+uniform float uDensity;
+attribute vec3 aBurst;
+attribute vec3 aArch;
+attribute vec3 aArchBefore;
+attribute vec3 aOrbit;
+attribute vec3 aField;
+attribute vec4 aRand;
+varying vec3 vColor;
+varying float vAlpha;
+
+mat3 rotY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c); }
+mat3 rotX(float a) { float c = cos(a), s = sin(a); return mat3(1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c); }
+mat3 rotZ(float a) { float c = cos(a), s = sin(a); return mat3(c, s, 0.0, -s, c, 0.0, 0.0, 0.0, 1.0); }
+
+void main() {
+  float t = uTime * uMotion;
+  float S = uShape.z;
+  vec3 center = vec3(uShape.xy, 0.0);
+
+  // ---- formas livres
+  vec3 pB = center + rotY(t * 0.06) * aBurst * S * (1.0 + 0.05 * sin(t * 0.7 + aRand.z * 6.2832));
+
+  vec3 a = mix(aArchBefore, aArch, uAlign);
+  vec3 pA = center + rotX(0.42) * rotY(uArchYaw + sin(t * 0.23) * 0.08) * a * S;
+
+  float ring = aOrbit.x;
+  float ang = aOrbit.y + t * (0.17 - ring * 0.04);
+  float R = (0.62 + ring * 0.3) * S;
+  vec3 o = vec3(cos(ang) * R * 1.5, aOrbit.z * 0.035 * S, sin(ang) * R);
+  vec3 pO = center + rotZ(-0.16 + ring * 0.15) * rotX(1.22 - ring * 0.1) * o;
+
+  float fy = fract(aField.y + t * (0.01 + 0.018 * aRand.z));
+  float fk = (9.0 - aField.z) / 9.0;
+  vec3 pF = vec3(aField.x * uView.x * fk * 1.06, (fy * 2.0 - 1.0) * uView.y * fk * 1.1, aField.z);
+  float fieldFade = smoothstep(0.0, 0.14, fy) * smoothstep(1.0, 0.86, fy);
+  // densidade: cada capítulo mostra só uma parte das partículas (some/aparece suave na transição)
+  float dens = 1.0 - smoothstep(uDensity - 0.06, uDensity, aRand.y);
+
+  float ha = aRand.z * 6.2832 + t * (0.2 + aRand.x * 0.32);
+  float hr = (0.36 + aRand.w * aRand.w * 0.5) * uToothSize;
+  vec3 pH = uToothPos + vec3(cos(ha) * hr, (aRand.x - 0.5) * 1.05 * uToothSize + sin(ha * 2.0 + aRand.w * 6.0) * 0.04 * uToothSize, sin(ha) * hr * 0.8);
+
+  // ---- mistura escalonada entre o capítulo anterior e o próximo
+  float tt = clamp((uMix - aRand.x * 0.4) / 0.6, 0.0, 1.0);
+  tt = tt * tt * (3.0 - 2.0 * tt);
+  float k = mix(step(0.5, uMix), tt, uMotion);
+  vec4 wA = mix(uFromA, uToA, k);
+  float wB = mix(uFromB, uToB, k);
+  vec3 freeP = pB * wA.x + pA * wA.y + pO * wA.z + pF * wA.w + pH * wB;
+  float fade = mix(1.0, fieldFade, wA.w) * dens;
+  float sw = sin(k * 3.14159) * uMotion;
+  freeP += vec3(sin(aRand.z * 40.0 + t * 1.3), cos(aRand.x * 37.0 + t), sin(aRand.w * 23.0 + t * 0.7)) * sw * 0.32 * S;
+  float morphAlpha = mix(abs(uMix * 2.0 - 1.0), 1.0, uMotion);
+
+  // ---- o dente: cada ponto se solta onde o cristal se desfaz (e volta para lá)
+  float n = dcDissolve(position);
+  float sat = step(aRand.y, 0.07);
+  float r = max(sat, smoothstep(n, n + 0.22, uThreshold));
+  float er = r * r * (3.0 - 2.0 * r);
+  vec3 toothW = (uToothM * vec4(position, 1.0)).xyz;
+  vec3 p = mix(toothW, freeP, er);
+  p += (toothW - uToothPos) * sin(er * 3.14159) * 0.85;
+  p = mix(freeP, p, uMotion);
+  p += (p - uToothPos) * uKick * sat * 0.55;
+
+  vec4 mv = viewMatrix * vec4(p, 1.0);
+
+  // ---- o mouse (ou o dedo) abre caminho entre as partículas
+  vec4 clip = projectionMatrix * mv;
+  vec2 d = (clip.xy / clip.w - uMouse.xy) * vec2(uAspect, 1.0);
+  float f = exp(-dot(d, d) * 16.0) * uMouse.z * uMotion;
+  mv.xy += normalize(d + 1e-5) * f * 0.6 * (-mv.z / 9.0);
+  gl_Position = projectionMatrix * mv;
+
+  // ---- cor: raiz → dourado, coroa → pérola, um pouco de azul-gelo
+  float root = smoothstep(0.05, -0.35, position.y);
+  vec3 col = mix(vec3(1.0, 0.965, 0.91), vec3(0.72, 0.85, 1.0), step(0.64, aRand.w));
+  col = mix(col, vec3(1.0, 0.79, 0.47), max(root * 0.9, step(aRand.w, 0.14)));
+  float visible = max(sat, smoothstep(n - 0.004, n + 0.012, uThreshold));
+  float flash = (1.0 - er) * visible * (1.0 - sat) * uMotion;
+  float twinkle = 0.78 + 0.22 * sin(t * (1.2 + aRand.z * 2.4) + aRand.x * 40.0);
+  vColor = col * (1.0 + flash * 1.6 + f * 0.8) * twinkle;
+  vAlpha = uOpacity * visible * fade * morphAlpha * mix(r, 1.0, uMotion);
+  float size = uSize * (0.5 + aRand.w * aRand.w * 1.35) * (1.0 + flash * 0.6 + f * 1.2);
+  gl_PointSize = vAlpha < 0.004 ? 0.0 : clamp(size * uPR / -mv.z, 1.0, 64.0);
+}`
+
+const POINTS_FRAGMENT = /* glsl */ `
+varying vec3 vColor;
+varying float vAlpha;
+void main() {
+  vec2 c = gl_PointCoord * 2.0 - 1.0;
+  float d2 = dot(c, c);
+  if (d2 > 1.0) discard;
+  float glow = exp(-d2 * 3.8) - 0.022 + exp(-d2 * 20.0) * 0.55;
+  gl_FragColor = vec4(vColor * glow * vAlpha, 1.0);
+}`
+
+// ---------------------------------------------------------------------------
+// Capítulos: cada seção da página pede uma "pose" da cena (data-scene="...")
+// ---------------------------------------------------------------------------
+type Weights = [burst: number, arch: number, orbit: number, field: number, halo: number]
+
+type Pose = {
+  /** onde fica o dente: 0 âncora do topo · 1 âncora do rodapé · 2 livre (`at`) */
+  anchor: number
+  /** 0 = cristal inteiro · 1 = só partículas */
+  dissolve: number
+  w: Weights
+  align: number
+  archYaw: number
+  /** giro extra do dente (rad) */
+  spin: number
+  toothScale: number
+  opacity: number
+  size: number
+  density: number
+  /** centro das formas e do dente "livre" (0–1 da tela, y para baixo) */
+  at: UV
+  /** escala das formas (× menor metade da tela) */
+  scale: number
+  base: [number, number, number]
+  glow: number
+  ice: number
+  /** onde fica o brilho dourado; null = segue o dente */
+  focus: UV | null
+}
+
+const NAVY_900: [number, number, number] = [11 / 255, 15 / 255, 26 / 255]
+const NAVY_950: [number, number, number] = [7 / 255, 10 / 255, 18 / 255]
+type UV = [number, number]
+const uv = (u: number, v: number): UV => [u, v]
+const AT = {
+  center: uv(0.5, 0.45),
+  hero: uv(0.5, 0.42),
+  burst: uv(0.5, 0.46),
+  corner: uv(0.86, 0.14),
+  archWide: uv(0.67, 0.93),
+  archTall: uv(0.5, 0.94),
+  archFocusWide: uv(0.66, 0.5),
+  archFocusTall: uv(0.5, 0.5),
+  orbitWide: uv(0.5, 0.66),
+  orbitTall: uv(0.5, 0.62),
+  orbitFocus: uv(0.5, 0.62),
+  left: uv(0.18, 0.3),
+  calm: uv(0.85, 0.1),
+  introWide: uv(0.84, 0.2),
+  introTall: uv(0.8, 0.15),
+  introFocusWide: uv(0.84, 0.2),
+  introFocusTall: uv(0.8, 0.15),
+  footer: uv(0.5, 0.5),
+}
+
+const blankPose = (): Pose => ({
+  anchor: 2,
+  dissolve: 1,
+  w: [0, 0, 0, 1, 0],
+  align: 1,
+  archYaw: 0,
+  spin: 0,
+  toothScale: 1,
+  opacity: 1,
+  size: 1,
+  density: 1,
+  at: AT.center,
+  scale: 1,
+  base: [...NAVY_900],
+  glow: 0.5,
+  ice: 0.5,
+  focus: AT.corner,
+})
+
+const setW = (o: Pose, ...w: Weights) => {
+  for (let i = 0; i < 5; i++) o.w[i] = w[i]
+}
+const setBase = (o: Pose, c: [number, number, number]) => {
+  o.base[0] = c[0]
+  o.base[1] = c[1]
+  o.base[2] = c[2]
+}
+const smooth = (x: number) => {
+  const t = Math.min(1, Math.max(0, x))
+  return t * t * (3 - 2 * t)
+}
+
+/** Cada pose recebe o progresso (0–1) da rolagem dentro da própria seção */
+const POSES: Record<string, (o: Pose, p: number, wide: boolean) => void> = {
+  // Topo: o cristal flutua na área do herói, com poeira dourada em volta
+  hero(o) {
+    o.anchor = 0
+    o.dissolve = 0
+    setW(o, 0, 0, 0, 0, 1)
+    o.glow = 1
+    o.ice = 0.8
+    o.focus = null
+    o.at = AT.hero
+  },
+  // Ao sair do topo: gira rápido e explode em partículas
+  burst(o, p, wide) {
+    o.anchor = 2
+    o.dissolve = 1
+    o.spin = 3.4
+    o.toothScale = 1.05
+    o.opacity = wide ? 1 : 0.75
+    setW(o, 1, 0, 0, 0, 0)
+    o.at = AT.burst
+    o.scale = 1.05 + p * 0.25
+    o.glow = 0.75
+    o.ice = 0.6
+    o.focus = AT.burst
+  },
+  // Tratamentos: poeira que sobe devagar atrás dos cartões
+  field(o, _p, wide) {
+    setW(o, 0, 0, 0, 1, 0)
+    o.opacity = 0.85
+    o.density = wide ? 0.75 : 0.45
+    o.glow = 0.55
+    o.ice = 0.7
+    o.focus = AT.corner
+  },
+  // Transformação: a poeira vira uma arcada que se alinha com a rolagem (antes → depois)
+  arch(o, p, wide) {
+    setW(o, 0, 1, 0, 0, 0)
+    o.align = smooth((p - 0.08) / 0.72)
+    o.archYaw = -0.3 + p * 0.6
+    o.at = wide ? AT.archWide : AT.archTall
+    o.scale = wide ? 1.0 : 0.8
+    o.opacity = 0.85
+    o.glow = 0.85
+    o.ice = 0.45
+    o.focus = wide ? AT.archFocusWide : AT.archFocusTall
+    setBase(o, NAVY_950)
+  },
+  // Como funciona: anéis em órbita, como o "chão" da Órbita
+  orbit(o, _p, wide) {
+    setW(o, 0, 0, 1, 0, 0)
+    o.at = wide ? AT.orbitWide : AT.orbitTall
+    o.scale = wide ? 1.25 : 1.05
+    o.opacity = 0.6
+    o.glow = 0.6
+    o.ice = 0.55
+    o.focus = AT.orbitFocus
+  },
+  // Doutor e seções de leitura: poeira calma, discreta
+  drift(o, _p, wide) {
+    setW(o, 0, 0, 0, 1, 0)
+    o.opacity = 0.6
+    o.density = wide ? 0.55 : 0.35
+    o.size = 0.9
+    o.glow = 0.4
+    o.ice = 0.45
+    o.focus = AT.left
+    setBase(o, NAVY_950)
+  },
+  // Agendamento: quase parado, para não disputar atenção com o formulário
+  calm(o, _p, wide) {
+    setW(o, 0, 0, 0, 1, 0)
+    o.opacity = 0.4
+    o.density = wide ? 0.4 : 0.28
+    o.size = 0.85
+    o.glow = 0.35
+    o.ice = 0.4
+    o.focus = AT.calm
+  },
+  // Abertura das páginas internas: uma nebulosa no canto
+  intro(o, _p, wide) {
+    setW(o, 1, 0, 0, 0, 0)
+    o.at = wide ? AT.introWide : AT.introTall
+    o.scale = wide ? 0.42 : 0.36
+    o.density = wide ? 0.42 : 0.32
+    o.opacity = 0.75
+    o.glow = 0.9
+    o.ice = 0.6
+    o.focus = wide ? AT.introFocusWide : AT.introFocusTall
+  },
+  // Rodapé ("contato final"): as partículas voltam e o dente se remonta
+  assemble(o) {
+    o.anchor = 1
+    o.dissolve = 0
+    setW(o, 0, 0, 0, 0, 1)
+    o.glow = 1
+    o.ice = 0.6
+    o.focus = null
+    o.at = AT.footer
+    setBase(o, NAVY_950)
+  },
+}
+
+const BLANK = blankPose()
+function resetPose(o: Pose) {
+  const b = BLANK
+  o.anchor = b.anchor
+  o.dissolve = b.dissolve
+  setW(o, ...b.w)
+  o.align = b.align
+  o.archYaw = b.archYaw
+  o.spin = b.spin
+  o.toothScale = b.toothScale
+  o.opacity = b.opacity
+  o.size = b.size
+  o.density = b.density
+  o.at = b.at
+  o.scale = b.scale
+  setBase(o, b.base)
+  o.glow = b.glow
+  o.ice = b.ice
+  o.focus = b.focus
+}
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t
+const damp = (current: number, target: number, lambda: number, dt: number) => current + (target - current) * (1 - Math.exp(-lambda * dt))
+const easeOutCubic = (t: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3)
+
+type Rect = { top: number; left: number; width: number; height: number }
+type Chapter = { pose: string; top: number; height: number; span: number }
+
+// ---------------------------------------------------------------------------
+
+export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, options: EngineOptions): SceneEngine | null {
+  const { reducedMotion: reduced, touch, lowEnd } = options
+  const debug = options.allowSoftware
+
+  let renderer: WebGLRenderer
+  try {
+    renderer = new WebGLRenderer({
+      canvas,
+      antialias: !touch && !lowEnd,
+      alpha: false,
+      stencil: false,
+      powerPreference: 'high-performance',
+      failIfMajorPerformanceCaveat: !options.allowSoftware,
+    })
+  } catch (error) {
+    console.info('[cena 3D] WebGL indisponível:', error)
+    return null
+  }
+
+  const maxDpr = lowEnd ? 1.25 : 1.5
+  let dpr = Math.min(window.devicePixelRatio || 1, maxDpr)
+  renderer.setPixelRatio(dpr)
+  renderer.setClearColor(new Color().setRGB(...NAVY_900, 'srgb'), 1)
+  renderer.toneMapping = NeutralToneMapping
+  renderer.toneMappingExposure = 1.02
+  renderer.transmissionResolutionScale = touch || lowEnd ? 0.45 : 0.6
+
+  const scene = new Scene()
+  const camera = new PerspectiveCamera(35, 1, 0.1, 60)
+  camera.position.set(0, 0, 9)
+
+  // ---- Iluminação: estúdio com "lightformers" (painéis de luz) → mapa de ambiente
+  const pmrem = new PMREMGenerator(renderer)
+  const envScene = new Scene()
+  const room = new Mesh(
+    new SphereGeometry(20, 32, 16),
+    new ShaderMaterial({
+      side: BackSide,
+      depthWrite: false,
+      vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader:
+        'varying vec3 vDir; void main(){ float y = vDir.y; vec3 c = mix(vec3(0.006, 0.008, 0.016), vec3(0.32, 0.27, 0.2), smoothstep(-0.3, 0.02, y)); c = mix(c, vec3(0.16, 0.19, 0.25), smoothstep(0.02, 0.75, y)); gl_FragColor = vec4(c, 1.0); }',
+    }),
+  )
+  envScene.add(room)
+  const lightformer = (color: string, intensity: number, w: number, h: number, x: number, y: number, z: number) => {
+    const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(color).multiplyScalar(intensity), side: DoubleSide }))
+    m.position.set(x, y, z)
+    m.lookAt(0, 0, 0)
+    envScene.add(m)
+  }
+  lightformer('#ffffff', 7, 8, 4, -5, 6, 6) // softbox principal (alto, à esquerda)
+  lightformer('#fff8ec', 2.4, 10, 6, 0, 0, 10) // rebatedor frontal suave (a frente do cristal "acende")
+  lightformer('#dfeeff', 3.2, 1.6, 9, 8, 0.5, 2) // faixa gelo (direita)
+  lightformer('#f3d39b', 4, 10, 1.4, 0, -4, -8) // faixa dourada (atrás, baixa)
+  lightformer('#cfe0ff', 2.2, 4, 4, -8, -1, -5) // contraluz frio
+  const ringLight = new Mesh(new TorusGeometry(3.2, 0.12, 8, 48), new MeshBasicMaterial({ color: new Color('#ffffff').multiplyScalar(3.2) }))
+  ringLight.position.set(0, 4.5, 7)
+  ringLight.lookAt(0, 0, 0)
+  envScene.add(ringLight)
+  const envTarget = pmrem.fromScene(envScene, 0.035)
+  scene.environment = envTarget.texture
+  envScene.traverse((obj) => {
+    if (obj instanceof Mesh) {
+      obj.geometry.dispose()
+      ;(obj.material as MeshBasicMaterial).dispose()
+    }
+  })
+  pmrem.dispose()
+
+  // ---- Fundo
+  const backdropUniforms = {
+    uBase: { value: new Vector3(...NAVY_900) },
+    uGlow: { value: new Vector3(0.72, 0.45, 0.42) },
+    uGlowI: { value: 1 },
+    uIce: { value: new Vector3(0.06, 0.04, 0.6) },
+    uIceI: { value: 0.7 },
+    uCursor: { value: new Vector3(0.5, 0.5, 0) },
+    uHalo: { value: new Vector4(0.7, 0.5, 0.2, 0) },
+    uRes: { value: new Vector2(1, 1) },
+    uTime: { value: 0 },
+  }
+  const backdrop = new Mesh(
+    new PlaneGeometry(2, 2),
+    new ShaderMaterial({ uniforms: backdropUniforms, vertexShader: BACKDROP_VERTEX, fragmentShader: BACKDROP_FRAGMENT, depthTest: false, depthWrite: false }),
+  )
+  backdrop.frustumCulled = false
+  backdrop.renderOrder = -10
+  scene.add(backdrop)
+
+  // ---- Dente de cristal
+  const toothGeometry = new BufferGeometry()
+  toothGeometry.setAttribute('position', new BufferAttribute(mesh.positions, 3))
+  toothGeometry.setAttribute('normal', new BufferAttribute(mesh.normals, 3))
+  toothGeometry.setIndex(new BufferAttribute(mesh.indices, 1))
+  // Coroa perolada, raízes douradas (a cor tinge a luz que atravessa o cristal)
+  const colors = new Float32Array(mesh.positions.length)
+  const crown = new Color(1, 0.985, 0.955)
+  const gold = new Color().setRGB(0.93, 0.66, 0.3)
+  for (let v = 0; v < mesh.positions.length / 3; v++) {
+    const y = mesh.positions[v * 3 + 1]
+    const root = smooth((0.05 - y) / 0.4)
+    const shade = 0.82 + 0.18 * mesh.ao[v]
+    colors[v * 3] = lerp(crown.r, gold.r, root) * shade
+    colors[v * 3 + 1] = lerp(crown.g, gold.g, root) * shade
+    colors[v * 3 + 2] = lerp(crown.b, gold.b, root) * shade
+  }
+  toothGeometry.setAttribute('color', new BufferAttribute(colors, 3))
+  toothGeometry.computeBoundingSphere()
+
+  const minY = -mesh.height / 2
+  const shared = {
+    uThreshold: { value: 1.2 },
+    uDissolveY: { value: new Vector2(minY, 1 / mesh.height) },
+  }
+  const toothUniforms = {
+    ...shared,
+    uShine: { value: -4 },
+    uEdge: { value: new Color().setRGB(1, 0.72, 0.36) },
+  }
+  const crystal = new MeshPhysicalMaterial({
+    vertexColors: true,
+    metalness: 0,
+    roughness: 0.14,
+    transmission: 1,
+    thickness: 1.3,
+    ior: 1.46,
+    attenuationColor: new Color('#eef3fa'),
+    attenuationDistance: 5,
+    clearcoat: 1,
+    clearcoatRoughness: 0.05,
+    iridescence: 0.32,
+    iridescenceIOR: 1.32,
+    iridescenceThicknessMinimum: 180,
+    iridescenceThicknessMaximum: 520,
+    specularIntensity: 1,
+    envMapIntensity: 1.9,
+    dispersion: touch || lowEnd ? 0 : 0.35,
+  })
+  crystal.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, toothUniforms)
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vObj;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj = position;')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vObj;\nuniform float uThreshold;\nuniform float uShine;\nuniform vec3 uEdge;\n${DISSOLVE}`)
+      .replace(
+        '#include <clipping_planes_fragment>',
+        `#include <clipping_planes_fragment>
+        float dcN = dcDissolve(vObj);
+        if (dcN < uThreshold) discard;
+        float dcEdge = 1.0 - smoothstep(0.0, 0.045, dcN - uThreshold);`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        totalEmissiveRadiance += uEdge * dcEdge * 3.2;
+        // luz interna leve (opala): o cristal lê como pérola, não como vidro escuro
+        float dcFacing = abs(dot(normalize(vNormal), normalize(vViewPosition)));
+        totalEmissiveRadiance += vColor.rgb * (0.05 + 0.1 * dcFacing);
+        float dcS = dot(vObj, normalize(vec3(1.0, 0.8, 0.3)));
+        totalEmissiveRadiance += vec3(1.0, 0.93, 0.8) * exp(-pow((dcS - uShine) * 2.4, 2.0)) * 0.6;`,
+      )
+  }
+  const tooth = new Mesh(toothGeometry, crystal)
+  const pivot = new Group()
+  pivot.add(tooth)
+  scene.add(pivot)
+
+  // ---- Partículas
+  const data = buildParticles(mesh.surface, touch || lowEnd ? 7000 : 16000, mesh.height)
+  const pointsGeometry = new BufferGeometry()
+  pointsGeometry.setAttribute('position', new BufferAttribute(data.tooth, 3))
+  pointsGeometry.setAttribute('aBurst', new BufferAttribute(data.burst, 3))
+  pointsGeometry.setAttribute('aArch', new BufferAttribute(data.arch, 3))
+  pointsGeometry.setAttribute('aArchBefore', new BufferAttribute(data.archBefore, 3))
+  pointsGeometry.setAttribute('aOrbit', new BufferAttribute(data.orbit, 3))
+  pointsGeometry.setAttribute('aField', new BufferAttribute(data.field, 3))
+  pointsGeometry.setAttribute('aRand', new BufferAttribute(data.rand, 4))
+  const pointUniforms = {
+    ...shared,
+    uToothM: { value: tooth.matrixWorld },
+    uToothPos: { value: pivot.position },
+    uToothSize: { value: 2 },
+    uFromA: { value: new Vector4(0, 0, 0, 0) },
+    uFromB: { value: 1 },
+    uToA: { value: new Vector4(0, 0, 0, 0) },
+    uToB: { value: 1 },
+    uMix: { value: 0 },
+    uAlign: { value: 1 },
+    uArchYaw: { value: 0 },
+    uShape: { value: new Vector3(0, 0, 1) },
+    uView: { value: new Vector2(1, 1) },
+    uTime: { value: 0 },
+    uMotion: { value: reduced ? 0 : 1 },
+    uMouse: { value: new Vector3(0, 0, 0) },
+    uAspect: { value: 1 },
+    uKick: { value: 0 },
+    uSize: { value: touch ? 34 : 31 },
+    uPR: { value: dpr },
+    uOpacity: { value: 1 },
+    uDensity: { value: 1 },
+  }
+  const points = new Points(
+    pointsGeometry,
+    new ShaderMaterial({
+      uniforms: pointUniforms,
+      vertexShader: POINTS_VERTEX,
+      fragmentShader: POINTS_FRAGMENT,
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+    }),
+  )
+  points.frustumCulled = false
+  points.renderOrder = 10
+  scene.add(points)
+
+  // ---------------------------------------------------------------------------
+  // Layout em cache (medido só quando muda) e entrada do usuário
+  // ---------------------------------------------------------------------------
+  let width = 1, height = 1, viewH = window.innerHeight
+  let halfH = 1, halfW = 1
+  let chapters: Chapter[] = []
+  let covers: { top: number; bottom: number }[] = []
+  let heroRect: Rect | null = null
+  let docHeight = 1e9
+  let footerRect: Rect | null = null
+  let nativeY = window.scrollY
+
+  const rectOf = (el: Element | null, y: number): Rect | null => {
+    if (!el) return null
+    const r = el.getBoundingClientRect()
+    return { top: r.top + y, left: r.left, width: r.width, height: r.height }
+  }
+  const measure = () => {
+    const y = window.scrollY
+    nativeY = y
+    viewH = window.innerHeight
+    chapters = Array.from(document.querySelectorAll<HTMLElement>('[data-scene]'))
+      .map((el) => {
+        const r = el.getBoundingClientRect()
+        return { pose: el.dataset.scene ?? 'drift', top: r.top + y, height: r.height, span: r.height }
+      })
+      .filter((c) => c.height > 0 && POSES[c.pose])
+      .sort((a, b) => a.top - b.top)
+    // cada capítulo vale até o próximo começar (seções pérola no meio não interrompem a cena)
+    const end = document.documentElement.scrollHeight
+    chapters.forEach((c, i) => (c.span = Math.max(c.height, (chapters[i + 1]?.top ?? end) - c.top)))
+    covers = Array.from(document.querySelectorAll('[data-scene-cover]')).map((el) => {
+      const r = el.getBoundingClientRect()
+      return { top: r.top + y, bottom: r.bottom + y }
+    })
+    docHeight = document.documentElement.scrollHeight
+    heroRect = rectOf(document.querySelector('[data-scene-anchor="hero"]'), y)
+    footerRect = rectOf(document.querySelector('[data-scene-anchor="footer"]'), y)
+    dirty = 3
+  }
+  let measureQueued = 0
+  const queueMeasure = () => {
+    if (measureQueued) return
+    measureQueued = requestAnimationFrame(() => {
+      measureQueued = 0
+      measure()
+    })
+  }
+
+  const resize = () => {
+    width = Math.max(1, canvas.clientWidth)
+    height = Math.max(1, canvas.clientHeight)
+    renderer.setSize(width, height, false)
+    camera.aspect = width / height
+    camera.updateProjectionMatrix()
+    halfH = camera.position.z * Math.tan((camera.fov * Math.PI) / 360)
+    halfW = halfH * camera.aspect
+    backdropUniforms.uRes.value.set(width, height)
+    pointUniforms.uView.value.set(halfW, halfH)
+    pointUniforms.uAspect.value = camera.aspect
+    pointUniforms.uPR.value = dpr
+    queueMeasure()
+  }
+
+  // Ponteiro: mouse no computador, dedo no celular
+  const pointer = { x: 0.5, y: 0.5, ndcX: 0, ndcY: 0, force: 0, target: 0, light: 0, lastX: 0, lastY: 0, lastT: 0, speed: 0 }
+  const tilt = { x: 0, y: 0, tx: 0, ty: 0, baseBeta: null as number | null }
+  const setPointer = (clientX: number, clientY: number, t: number) => {
+    const dtMs = Math.max(8, t - pointer.lastT)
+    const v = Math.hypot(clientX - pointer.lastX, clientY - pointer.lastY) / dtMs
+    pointer.speed = Math.max(pointer.speed * 0.6, Math.min(3, v))
+    pointer.lastX = clientX
+    pointer.lastY = clientY
+    pointer.lastT = t
+    pointer.x = clientX / width
+    pointer.y = clientY / height
+    dirty = 2
+  }
+  const onPointerMove = (e: PointerEvent) => {
+    if (e.pointerType !== 'mouse') return
+    setPointer(e.clientX, e.clientY, e.timeStamp)
+    pointer.target = 0.55
+    pointer.light = 1
+    if (!touch) {
+      tilt.tx = pointer.x * 2 - 1
+      tilt.ty = pointer.y * 2 - 1
+    }
+  }
+  const onTouch = (e: TouchEvent) => {
+    const t = e.touches[0]
+    if (!t) return
+    setPointer(t.clientX, t.clientY, e.timeStamp)
+    pointer.target = 0.75
+    pointer.light = 0.8
+  }
+  const onTouchEnd = () => {
+    pointer.target = 0
+    pointer.light = 0
+  }
+  const onLeave = () => {
+    pointer.target = 0
+    pointer.light = 0
+  }
+  const onOrientation = (e: DeviceOrientationEvent) => {
+    if (e.gamma == null || e.beta == null) return
+    if (tilt.baseBeta == null) tilt.baseBeta = e.beta
+    // a referência acompanha devagar o jeito que a pessoa segura o celular
+    tilt.baseBeta += (e.beta - tilt.baseBeta) * 0.02
+    tilt.tx = Math.max(-1, Math.min(1, e.gamma / 28))
+    tilt.ty = Math.max(-1, Math.min(1, (e.beta - tilt.baseBeta) / 22))
+  }
+  let orientationOn = false
+  const listenOrientation = () => {
+    if (orientationOn || reduced) return
+    orientationOn = true
+    window.addEventListener('deviceorientation', onOrientation, { passive: true })
+  }
+  const onNativeScroll = () => {
+    nativeY = window.scrollY
+  }
+
+  window.addEventListener('pointermove', onPointerMove, { passive: true })
+  document.documentElement.addEventListener('pointerleave', onLeave)
+  window.addEventListener('touchstart', onTouch, { passive: true })
+  window.addEventListener('touchmove', onTouch, { passive: true })
+  window.addEventListener('touchend', onTouchEnd, { passive: true })
+  window.addEventListener('touchcancel', onTouchEnd, { passive: true })
+  window.addEventListener('scroll', onNativeScroll, { passive: true })
+  // Android entrega a inclinação sem pedir; no iPhone só depois de um toque (enableTilt)
+  const DOE = window.DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> } | undefined
+  if (touch && DOE && typeof DOE.requestPermission !== 'function') listenOrientation()
+
+  const ro = new ResizeObserver(resize)
+  ro.observe(canvas)
+  const bodyRo = new ResizeObserver(queueMeasure)
+  bodyRo.observe(document.body)
+  ScrollTrigger.addEventListener('refresh', queueMeasure)
+  window.addEventListener('resize', queueMeasure, { passive: true })
+
+  // ---------------------------------------------------------------------------
+  // Estado e quadro
+  // ---------------------------------------------------------------------------
+  const A = blankPose()
+  const B = blankPose()
+  let mixT = 0
+  let time = 0
+  let dirty = 3
+  let lastY = -1
+
+  // dente
+  const idleSpin = reduced ? 0 : 0.3
+  let yaw = -0.5
+  let yawVel = idleSpin
+  let dragging = false
+  let dragPitch = 0
+  let lastDragVel = 0
+  let bounce = 0
+  let bounceVel = 0
+  let kick = 0
+  let shine = -4
+  let shineT = 1
+  let nextShine = 4
+  let appearT = reduced ? 1 : -1
+  const pos = { x: 0, y: 0, s: 1, init: false }
+  const ta = { x: 0, y: 0, h: 1 }
+  const tb = { x: 0, y: 0, h: 1 }
+  const toothUv = new Vector3()
+
+  const worldX = (u: number) => (u * 2 - 1) * halfW
+  const worldY = (v: number) => (1 - v * 2) * halfH
+
+  const resolveAnchor = (pose: Pose, y: number, out: { x: number; y: number; h: number }) => {
+    const rect = pose.anchor === 0 ? heroRect : pose.anchor === 1 ? footerRect : null
+    if (rect) {
+      const perPx = (2 * halfH) / height
+      const cx = rect.left + rect.width / 2
+      // topo: fica parado na tela (o conteúdo desliza por cima); rodapé: acompanha o palco
+      const cy = (pose.anchor === 0 && width > height ? rect.top : rect.top - y) + rect.height / 2
+      out.x = (cx / width) * 2 * halfW - halfW
+      out.y = halfH - cy * perPx
+      out.h = Math.min(rect.height, rect.width * 1.25) * perPx * 0.78 * pose.toothScale
+      return
+    }
+    out.x = worldX(pose.at[0])
+    out.y = worldY(pose.at[1])
+    out.h = halfH * (touch ? 0.62 : 0.95) * pose.toothScale
+  }
+
+  const fillPose = (o: Pose, chapter: Chapter, y: number) => {
+    resetPose(o)
+    const p = Math.min(1, Math.max(0, (y - chapter.top) / Math.max(1, chapter.height - viewH)))
+    POSES[chapter.pose](o, p, width / height > 1.05)
+  }
+
+  const computeBlend = (y: number) => {
+    if (!chapters.length) {
+      resetPose(A)
+      POSES.drift(A, 0, true)
+      resetPose(B)
+      POSES.drift(B, 0, true)
+      mixT = 0
+      return
+    }
+    const focus = y + viewH * 0.5
+    let k = 0
+    for (let i = 1; i < chapters.length; i++) if (chapters[i].top <= focus) k = i
+    let i0 = k, i1 = k, t = 0
+    const half = (a: Chapter, b: Chapter) => Math.max(40, Math.min(viewH * 0.5, a.span * 0.5, b.span * 0.5))
+    const next = chapters[k + 1]
+    const maxFocus = docHeight - viewH * 0.5
+    if (next) {
+      const h = half(chapters[k], next)
+      if (focus > next.top - h) {
+        i1 = k + 1
+        // o último capítulo precisa terminar antes do fim da página (o dente remonta por inteiro)
+        const end = Math.max(next.top - h + 40, Math.min(next.top + h, maxFocus))
+        t = (focus - (next.top - h)) / (end - (next.top - h))
+      }
+    }
+    if (i1 === k && k > 0) {
+      const h = half(chapters[k - 1], chapters[k])
+      if (focus < chapters[k].top + h) {
+        i0 = k - 1
+        t = (focus - (chapters[k].top - h)) / (2 * h)
+      }
+    }
+    fillPose(A, chapters[i0], y)
+    fillPose(B, chapters[i1], y)
+    mixT = smooth(t)
+  }
+
+  const isCovered = (y: number) => {
+    const bottom = y + viewH
+    for (const c of covers) if (c.top <= y + 1 && c.bottom >= bottom - 1) return true
+    return false
+  }
+
+  const startShine = () => {
+    shineT = 0
+  }
+
+  // Regulador: se o aparelho não sustenta ~40 fps, alivia (resolução → partículas → desliga)
+  let ema = 16.7
+  let samples = 0
+  let slow = 0
+  let level = 0
+  let failed = false
+  const downgrade = () => {
+    level++
+    samples = 0
+    slow = 0
+    if (level === 1) {
+      dpr = Math.min(dpr, 1)
+      renderer.setPixelRatio(dpr)
+      renderer.transmissionResolutionScale = 0.35
+      resize()
+    } else if (level === 2) {
+      pointsGeometry.setDrawRange(0, Math.floor(data.count * 0.5))
+      crystal.dispersion = 0
+      crystal.iridescence = 0
+    } else if (!options.allowSoftware) {
+      fail()
+    }
+  }
+  const govern = (deltaMs: number) => {
+    ema += (Math.min(deltaMs, 120) - ema) * 0.06
+    if (++samples < 60) return
+    slow = ema > 24 ? slow + 1 : Math.max(0, slow - 2)
+    if (slow > 90) downgrade()
+  }
+
+  let readyResolve: () => void = () => undefined
+  const ready = new Promise<void>((resolve) => (readyResolve = resolve))
+  let compiled = false
+  let running = false
+
+  let tickMs = 0
+  const tick = (_t: number, deltaMs: number) => {
+    if (!compiled || failed) return
+    const t0 = debug ? performance.now() : 0
+    const dt = Math.min(deltaMs, 50) / 1000
+    if (!reduced) time += dt
+
+    const lenisY = options.getScrollY()
+    const y = lenisY ?? nativeY
+    if (y !== lastY) {
+      lastY = y
+      dirty = Math.max(dirty, 2)
+    }
+    computeBlend(y)
+
+    // --- ponteiro e inclinação
+    pointer.speed *= Math.exp(-dt * 3)
+    pointer.force = damp(pointer.force, pointer.target * (0.55 + Math.min(1, pointer.speed) * 0.9), 6, dt)
+    pointer.ndcX = damp(pointer.ndcX, pointer.x * 2 - 1, 10, dt)
+    pointer.ndcY = damp(pointer.ndcY, 1 - pointer.y * 2, 10, dt)
+    if (!reduced) {
+      tilt.x = damp(tilt.x, tilt.tx, 4, dt)
+      tilt.y = damp(tilt.y, tilt.ty, 4, dt)
+    }
+    camera.position.x = tilt.x * 0.32
+    camera.position.y = -tilt.y * 0.2
+    camera.lookAt(0, 0, 0)
+    camera.updateMatrixWorld()
+
+    // --- dente: posição (âncoras do DOM), giro, arrasto, pulo
+    resolveAnchor(A, y, ta)
+    resolveAnchor(B, y, tb)
+    const tx = lerp(ta.x, tb.x, mixT)
+    const ty = lerp(ta.y, tb.y, mixT)
+    const th = lerp(ta.h, tb.h, mixT)
+    if (!pos.init) {
+      pos.x = tx
+      pos.y = ty
+      pos.s = th
+      pos.init = true
+    }
+    const follow = reduced ? 60 : touch ? 7 : 10
+    pos.x = damp(pos.x, tx, follow, dt)
+    pos.y = damp(pos.y, ty, follow, dt)
+    pos.s = damp(pos.s, th, follow, dt)
+    if (Math.abs(pos.x - tx) + Math.abs(pos.y - ty) + Math.abs(pos.s - th) > 0.002) dirty = Math.max(dirty, 1)
+
+    if (!dragging) {
+      yawVel = damp(yawVel, idleSpin, 1.4, dt)
+      yaw += yawVel * dt
+      dragPitch = damp(dragPitch, 0, 3, dt)
+    }
+    bounceVel += (-bounce * 180 - bounceVel * 14) * dt
+    bounce += bounceVel * dt
+    kick = damp(kick, 0, 2.6, dt)
+    if (!reduced && time > nextShine) {
+      startShine()
+      nextShine = time + 7
+    }
+    if (shineT < 1) {
+      shineT = Math.min(1, shineT + dt / 1.1)
+      shine = -3.2 + 6.4 * easeOutCubic(shineT)
+    }
+
+    let intro = 0
+    if (appearT < 0) intro = 1
+    else if (appearT < 1) {
+      appearT = Math.min(1, appearT + dt / 2.3)
+      intro = 1 - easeOutCubic(appearT)
+      dirty = 2
+    }
+
+    const spin = lerp(A.spin, B.spin, mixT)
+    const scale = (pos.s / mesh.height) * (1 + bounce)
+    const float = reduced ? 0 : Math.sin(time * 1.1) * 0.035 * pos.s
+    pivot.position.set(pos.x, pos.y + float, 0)
+    pivot.scale.setScalar(scale)
+    pivot.rotation.set(
+      0.16 - tilt.y * 0.26 + dragPitch + (reduced ? 0 : Math.sin(time * 0.7) * 0.03),
+      yaw + tilt.x * 0.5 + spin,
+      -tilt.x * 0.07 + (reduced ? 0 : Math.sin(time * 0.5) * 0.02),
+      'YXZ',
+    )
+
+    const dissolve = Math.max(lerp(A.dissolve, B.dissolve, mixT), intro)
+    const threshold = lerp(-0.02, 1.16, dissolve)
+    shared.uThreshold.value = threshold
+    tooth.visible = dissolve < 0.995
+
+    // --- partículas
+    const pu = pointUniforms
+    pu.uFromA.value.set(A.w[0], A.w[1], A.w[2], A.w[3])
+    pu.uFromB.value = A.w[4]
+    pu.uToA.value.set(B.w[0], B.w[1], B.w[2], B.w[3])
+    pu.uToB.value = B.w[4]
+    pu.uMix.value = mixT
+    pu.uAlign.value = lerp(A.align, B.align, mixT)
+    pu.uArchYaw.value = lerp(A.archYaw, B.archYaw, mixT)
+    pu.uShape.value.set(
+      worldX(lerp(A.at[0], B.at[0], mixT)),
+      worldY(lerp(A.at[1], B.at[1], mixT)),
+      lerp(A.scale, B.scale, mixT) * Math.min(halfW, halfH) * (touch ? 1 : 0.92),
+    )
+    pu.uToothSize.value = pos.s
+    pu.uTime.value = time
+    pu.uMouse.value.set(pointer.ndcX, pointer.ndcY, pointer.force)
+    pu.uKick.value = kick
+    pu.uOpacity.value = lerp(A.opacity, B.opacity, mixT) * (appearT < 0 ? 0 : smooth(appearT * 5))
+    pu.uSize.value = (touch ? 34 : 31) * lerp(A.size, B.size, mixT)
+    pu.uDensity.value = lerp(A.density, B.density, mixT)
+    toothUniforms.uShine.value = shine
+
+    // --- fundo: cor da seção, brilho dourado no foco, luz gelo e a lanterna do cursor
+    const bu = backdropUniforms
+    bu.uBase.value.set(lerp(A.base[0], B.base[0], mixT), lerp(A.base[1], B.base[1], mixT), lerp(A.base[2], B.base[2], mixT))
+    toothUv.copy(pivot.position).project(camera)
+    const tu = toothUv.x * 0.5 + 0.5
+    const tv = toothUv.y * 0.5 + 0.5
+    const fax = A.focus ? A.focus[0] : tu
+    const fay = A.focus ? 1 - A.focus[1] : tv
+    const fbx = B.focus ? B.focus[0] : tu
+    const fby = B.focus ? 1 - B.focus[1] : tv
+    bu.uGlow.value.set(lerp(fax, fbx, mixT), lerp(fay, fby, mixT), 0.42)
+    bu.uGlowI.value = lerp(A.glow, B.glow, mixT) * (appearT < 0 ? 0.6 : 1)
+    bu.uIceI.value = lerp(A.ice, B.ice, mixT)
+    const perPxH = height / (2 * halfH)
+    bu.uHalo.value.set(tu, tv, Math.max(0.06, (pos.s * perPxH * 0.62) / height), tooth.visible ? (1 - dissolve) * (appearT < 0 ? 0 : 1) : 0)
+    const light = damp(bu.uCursor.value.z, reduced ? 0 : pointer.light, 3, dt)
+    bu.uCursor.value.set(pointer.ndcX * 0.5 + 0.5, pointer.ndcY * 0.5 + 0.5, light)
+    bu.uTime.value = reduced ? 0 : time % 100
+
+    // --- desenha (só se algo aparece: seções pérola que cobrem a tela inteira, ou o menu
+    // aberto no celular, escondem a cena)
+    if (isCovered(y) || document.documentElement.classList.contains('scroll-locked')) return
+    if (reduced && dirty <= 0 && !dragging && Math.abs(yawVel) < 0.001) return
+    dirty--
+    renderer.render(scene, camera)
+    if (options.governor && running && document.visibilityState === 'visible') govern(deltaMs)
+    if (debug) tickMs += (performance.now() - t0 - tickMs) * 0.05
+  }
+
+  const start = () => {
+    if (running || failed) return
+    running = true
+    gsap.ticker.add(tick)
+  }
+  const stop = () => {
+    if (!running) return
+    running = false
+    gsap.ticker.remove(tick)
+  }
+  const onVisibility = () => (document.visibilityState === 'visible' ? start() : stop())
+  document.addEventListener('visibilitychange', onVisibility)
+
+  const onLost = (e: Event) => {
+    e.preventDefault()
+    fail()
+  }
+  canvas.addEventListener('webglcontextlost', onLost)
+
+  function fail() {
+    if (failed) return
+    failed = true
+    stop()
+    options.onFail()
+  }
+
+  resize()
+  measure()
+  // compila os shaders sem travar a página (quando o navegador permite) e desenha o 1º quadro
+  computeBlend(window.scrollY)
+  renderer
+    .compileAsync(scene, camera)
+    .catch(() => undefined)
+    .then(() => {
+      if (failed) return
+      compiled = true
+      start()
+      tick(0, 16)
+      readyResolve()
+    })
+
+  if (debug) {
+    ;(window as unknown as { dentalClinScene?: unknown }).dentalClinScene = {
+      info: () => ({ ...renderer.info.render, dpr, level, particles: data.count, tickMs: Math.round(tickMs * 100) / 100 }),
+    }
+  }
+
+  return {
+    ready,
+    appear: () => {
+      if (appearT < 0) appearT = 0
+    },
+    refresh: queueMeasure,
+    enableTilt: () => {
+      if (!touch || orientationOn) return
+      const request = DOE?.requestPermission
+      if (typeof request === 'function') {
+        request
+          .call(DOE)
+          .then((state) => state === 'granted' && listenOrientation())
+          .catch(() => undefined)
+      } else listenOrientation()
+    },
+    dragStart: () => {
+      dragging = true
+      lastDragVel = 0
+    },
+    dragMove: (dx, dy, dtMs) => {
+      const delta = dx * 0.0095
+      yaw += delta
+      dragPitch = Math.max(-0.55, Math.min(0.55, dragPitch + dy * 0.004))
+      const v = delta / Math.max(dtMs / 1000, 1 / 120)
+      lastDragVel = lastDragVel * 0.6 + v * 0.4
+      dirty = 2
+    },
+    dragEnd: () => {
+      dragging = false
+      yawVel = Math.max(-14, Math.min(14, lastDragVel))
+    },
+    pulse: () => {
+      startShine()
+      bounceVel += 1.6
+      kick = 1
+      nextShine = time + 7
+      dirty = 30
+    },
+    destroy: () => {
+      stop()
+      failed = true
+      cancelAnimationFrame(measureQueued)
+      ro.disconnect()
+      bodyRo.disconnect()
+      ScrollTrigger.removeEventListener('refresh', queueMeasure)
+      window.removeEventListener('resize', queueMeasure)
+      window.removeEventListener('pointermove', onPointerMove)
+      document.documentElement.removeEventListener('pointerleave', onLeave)
+      window.removeEventListener('touchstart', onTouch)
+      window.removeEventListener('touchmove', onTouch)
+      window.removeEventListener('touchend', onTouchEnd)
+      window.removeEventListener('touchcancel', onTouchEnd)
+      window.removeEventListener('scroll', onNativeScroll)
+      window.removeEventListener('deviceorientation', onOrientation)
+      document.removeEventListener('visibilitychange', onVisibility)
+      canvas.removeEventListener('webglcontextlost', onLost)
+      toothGeometry.dispose()
+      pointsGeometry.dispose()
+      crystal.dispose()
+      ;(points.material as ShaderMaterial).dispose()
+      backdrop.geometry.dispose()
+      ;(backdrop.material as ShaderMaterial).dispose()
+      envTarget.dispose()
+      renderer.dispose()
+      renderer.forceContextLoss()
+    },
+  }
+}

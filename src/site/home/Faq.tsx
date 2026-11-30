@@ -9,7 +9,12 @@ export function Faq({ tone = 'light' }: { tone?: 'light' | 'dark' }) {
   const light = tone === 'light'
 
   return (
-    <section className={cn('py-24 sm:py-36', light ? 'bg-pearl text-navy-900' : 'bg-navy-900 text-pearl')} aria-labelledby="faq-titulo">
+    <section
+      data-scene={light ? undefined : 'drift'}
+      data-scene-cover={light ? '' : undefined}
+      className={cn('py-24 sm:py-36', light ? 'bg-pearl text-navy-900' : 'bg-navy-900 text-pearl')}
+      aria-labelledby="faq-titulo"
+    >
       <div className="site-container grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
         <div>
           <Reveal y={16} className="flex items-center gap-4">

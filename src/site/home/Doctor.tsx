@@ -34,17 +34,23 @@ export function Doctor({ cta = 'about' }: { cta?: 'about' | 'booking' }) {
   )
 
   return (
-    <section ref={ref} className="relative overflow-hidden bg-navy-950 py-24 text-pearl sm:py-36" aria-labelledby="doutor-titulo">
+    <section ref={ref} data-scene="drift" className="relative overflow-hidden bg-navy-950 py-24 text-pearl sm:py-36" aria-labelledby="doutor-titulo">
       <div className="site-container grid items-center gap-14 lg:grid-cols-[0.85fr_1.15fr] lg:gap-24">
-        <div data-portrait className="relative aspect-[4/5] overflow-hidden rounded-[2rem] bg-navy-800">
+        <div data-portrait data-tilt="5" className="relative aspect-[4/5] overflow-hidden rounded-[2rem] bg-navy-800">
           <div data-portrait-inner className="absolute -inset-y-[8%] inset-x-0">
             {portrait ? (
               <img src={portrait} alt={`${CLINIC.doctor}, ${CLINIC.doctorTitle}`} className="h-full w-full object-cover" loading="lazy" decoding="async" />
             ) : (
               <div className="portrait-art flex h-full w-full flex-col items-center justify-center gap-6 text-center">
-                <ToothLine className="h-20 w-[4.4rem] text-gold" strokeWidth={1.4} />
-                <span className="font-display text-[clamp(5rem,14vw,9rem)] italic leading-none text-gold">K</span>
-                <span className="label-caps text-[0.62rem] text-pearl/50">{CLINIC.doctorTitle}</span>
+                <span data-parallax="0.35" className="block">
+                  <ToothLine className="h-20 w-[4.4rem] text-gold" strokeWidth={1.4} />
+                </span>
+                <span data-parallax="0.16" className="font-display text-[clamp(5rem,14vw,9rem)] italic leading-none text-gold">
+                  K
+                </span>
+                <span data-parallax="0.06" className="label-caps text-[0.62rem] text-pearl/50">
+                  {CLINIC.doctorTitle}
+                </span>
               </div>
             )}
           </div>
@@ -82,7 +88,7 @@ export function Doctor({ cta = 'about' }: { cta?: 'about' | 'booking' }) {
                 Agendar avaliação
               </Button>
             )}
-            <Button href={CLINIC.instagramUrl} variant="outline" icon={<InstagramIcon className="size-4" />}>
+            <Button href={CLINIC.instagramUrl} variant="outline" icon={<InstagramIcon className="size-4" />} magnetic>
               {`@${CLINIC.instagramHandle}`}
             </Button>
           </Reveal>

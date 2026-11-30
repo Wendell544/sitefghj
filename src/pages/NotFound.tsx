@@ -8,7 +8,7 @@ export default function NotFound() {
   const { pathname } = useLocation()
   return (
     <div data-page={pathname}>
-      <section className="relative isolate grid min-h-svh place-items-center overflow-hidden bg-navy-900 px-6 pb-16 pt-32 text-center text-pearl">
+      <section data-scene="intro" className="relative isolate grid min-h-svh place-items-center overflow-hidden bg-navy-900 px-6 pb-16 pt-32 text-center text-pearl">
         <div aria-hidden className="page-intro-glow pointer-events-none absolute inset-0 -z-10" />
         <div>
           <SplitReveal as="p" trigger="enter" className="font-display text-[clamp(7rem,30vw,22rem)] leading-[0.85] tracking-[-0.04em]">
@@ -23,7 +23,7 @@ export default function NotFound() {
               <Button to="/" magnetic>
                 Voltar ao início
               </Button>
-              <Button to="/agendamento" variant="outline">
+              <Button to="/agendamento" variant="outline" magnetic>
                 Agendar avaliação
               </Button>
             </div>

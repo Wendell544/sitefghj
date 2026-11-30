@@ -10,11 +10,12 @@ let promise: Promise<ToothMesh> | null = null
 export function loadToothMesh(): Promise<ToothMesh> {
   if (promise) return promise
   const cell = isLowEndDevice() ? 0.04 : 0.032
+  const samples = 16000 // pontos da superfície para as partículas (o celular usa só os primeiros)
   promise = new Promise<ToothMesh>((resolve, reject) => {
     // Plano B: sem Worker, gera na thread principal (navegadores antigos)
     const fallback = () =>
       import('./tooth-geometry')
-        .then((m) => resolve(m.buildToothMesh(cell)))
+        .then((m) => resolve(m.buildToothMesh(cell, samples)))
         .catch(reject)
     try {
       const worker = new Worker(new URL('./tooth.worker.ts', import.meta.url), { type: 'module' })
@@ -26,7 +27,7 @@ export function loadToothMesh(): Promise<ToothMesh> {
         worker.terminate()
         void fallback()
       }
-      worker.postMessage({ cell })
+      worker.postMessage({ cell, samples })
     } catch {
       void fallback()
     }

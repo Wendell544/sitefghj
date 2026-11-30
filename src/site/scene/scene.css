@@ -1,0 +1,60 @@
+/*
+ * Cena 3D global. Fora das camadas do Tailwind de propósito: quando a cena está pronta,
+ * as seções escuras (data-scene) deixam o fundo transparente e viram "janelas" para o 3D.
+ * Sem 3D (aparelho sem WebGL, economia de energia, erro), nada disso se aplica e o site
+ * fica exatamente como era.
+ */
+.scene-layer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100lvh;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.1s ease;
+}
+.scene-layer__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+html[data-scene="ready"] .scene-layer {
+  opacity: 1;
+}
+/* o <body> tem fundo próprio (inline, contra o "flash" branco): ele pintaria por cima da cena */
+html[data-scene="ready"] body {
+  background: transparent !important;
+}
+
+[data-scene] {
+  transition: background-color 1.1s ease;
+}
+html[data-scene="ready"] [data-scene] {
+  background-color: transparent;
+}
+html[data-scene="ready"] .orbita--clinic {
+  --orbita-bg: transparent !important;
+}
+/* brilhos pintados em CSS saem de cena: o fundo 3D já tem luz própria (e segue o dente) */
+:is(.hero-bg, .story-glow, .page-intro-glow, .tooth-stage__glow) {
+  transition: opacity 1.1s ease;
+}
+html[data-scene="ready"] :is(.hero-bg, .story-glow, .page-intro-glow, .tooth-stage__glow) {
+  opacity: 0;
+}
+
+/* Palco do rodapé: onde as partículas voltam e o dente se remonta ("contato final") */
+.footer-stage {
+  height: 0;
+}
+html[data-scene="ready"] .footer-stage {
+  height: clamp(15rem, 52svh, 34rem);
+}
+@media (max-width: 640px) {
+  html[data-scene="ready"] .footer-stage {
+    height: clamp(13rem, 40svh, 22rem);
+  }
+}

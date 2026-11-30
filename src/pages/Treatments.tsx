@@ -68,7 +68,7 @@ function TreatmentList({ open, onToggle }: { open: string | null; onToggle: (slu
   )
 
   return (
-    <section ref={ref} className="relative bg-navy-900 pb-24 text-pearl sm:pb-36" aria-label="Lista de tratamentos">
+    <section ref={ref} data-scene="field" className="relative bg-navy-900 pb-24 text-pearl sm:pb-36" aria-label="Lista de tratamentos">
       <div className="site-container">
         <Reveal as="ul" stagger={0.05} y={30} className="treat-list border-t border-pearl/10">
           {TREATMENTS.map((t, i) => {

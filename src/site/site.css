@@ -145,9 +145,52 @@
     opacity: 0;
   }
   .cursor[data-state="hover"] .cursor__ring-inner {
-    transform: scale(0.66);
+    transform: scale(0.82);
     background-color: rgb(201 168 106 / 0.12);
     border-color: var(--gold);
+    box-shadow: 0 0 24px rgb(201 168 106 / 0.35);
+  }
+  /* rastro de luz do cursor */
+  .cursor__trail {
+    transition: opacity 0.35s;
+  }
+  .cursor__trail > span {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 7px;
+    height: 7px;
+    margin: -3.5px 0 0 -3.5px;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, var(--gold-light), rgb(201 168 106 / 0));
+    will-change: transform;
+  }
+  .cursor:is([data-visible="false"], [data-state="hover"], [data-state="label"], [data-state="hidden"]) .cursor__trail {
+    opacity: 0;
+  }
+
+  /* brilho que segue o cursor nos cartões com inclinação 3D (data-tilt) */
+  .tilt-glare {
+    --glare: 255 255 255;
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 25;
+    width: 36rem;
+    height: 36rem;
+    margin: -18rem 0 0 -18rem;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(var(--glare) / 0.1), rgb(201 168 106 / 0.05) 50%, transparent);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.5s;
+  }
+  .tilt-glare.is-on {
+    opacity: 1;
+  }
+  .value-card .tilt-glare {
+    --glare: 201 168 106;
+    background: radial-gradient(closest-side, rgb(201 168 106 / 0.16), transparent);
   }
   .cursor[data-state="label"] .cursor__ring-inner {
     transform: scale(1);
@@ -427,21 +470,17 @@
     background: radial-gradient(55% 45% at 50% 42%, rgb(201 168 106 / 0.13), transparent 70%);
   }
 
-  /* ---------------- Dente 3D ---------------- */
+  /* ---------------- Dente 3D (lugar do dente no topo) ---------------- */
   .tooth-stage {
     touch-action: pan-y;
   }
+  /* superfície de arrasto: o dente em si é desenhado pela cena 3D global, atrás do conteúdo */
   .tooth-stage__canvas {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     touch-action: pan-y;
-    opacity: 0;
-    transition: opacity 0.8s;
-  }
-  .tooth-stage[data-status="ready"] .tooth-stage__canvas {
-    opacity: 1;
   }
   /* sem 3D (versão em vetor): nada de "arraste para girar" */
   .tooth-stage[data-status="fallback"] .tooth-stage__canvas {
@@ -458,15 +497,6 @@
     inset: 4% 2%;
     border-radius: 50%;
     background: radial-gradient(closest-side, rgb(201 168 106 / 0.3), rgb(201 168 106 / 0.09) 55%, transparent 100%);
-  }
-  .tooth-stage__shadow {
-    position: absolute;
-    left: 30%;
-    right: 30%;
-    bottom: 5%;
-    height: 6%;
-    border-radius: 50%;
-    background: radial-gradient(closest-side, rgb(0 0 0 / 0.55), transparent);
   }
   .tooth-stage__fallback {
     position: absolute;
@@ -489,6 +519,31 @@
   }
   .wa-float:active {
     scale: 0.92;
+  }
+  /* pulso discreto: dois anéis que se expandem e somem (só transform/opacity) */
+  .wa-float::before,
+  .wa-float::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    border: 1.5px solid rgb(201 168 106 / 0.7);
+    pointer-events: none;
+    animation: wa-pulse 3.2s var(--ease-out-expo) infinite;
+  }
+  .wa-float::after {
+    animation-delay: 1.6s;
+  }
+  @keyframes wa-pulse {
+    0% {
+      transform: scale(1);
+      opacity: 0.75;
+    }
+    70%,
+    100% {
+      transform: scale(1.8);
+      opacity: 0;
+    }
   }
 
   /* ---------------- Rodapé ---------------- */
@@ -881,6 +936,11 @@
   @media (prefers-reduced-motion: reduce) {
     .tooth-stage__fallback {
       animation: none;
+    }
+    .wa-float::before,
+    .wa-float::after {
+      animation: none;
+      opacity: 0;
     }
   }
 }

@@ -257,7 +257,7 @@ export default function Booking() {
         description="Escolha o tratamento, a data e o horário disponível. Em menos de um minuto o seu horário fica reservado."
       />
 
-      <section className="relative bg-navy-900 pb-32 text-pearl sm:pb-28">
+      <section data-scene="calm" className="relative bg-navy-900 pb-32 text-pearl sm:pb-28">
         <div className="site-container grid items-start gap-6 lg:grid-cols-[1fr_340px]">
           <div ref={cardRef} className="relative scroll-mt-28 rounded-[1.75rem] bg-navy-800 p-5 shadow-[inset_0_0_0_1px_rgb(245_241_232/0.08)] sm:p-9">
             {summary ? (

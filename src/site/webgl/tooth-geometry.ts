@@ -18,6 +18,54 @@ export type ToothMesh = {
   indices: Uint16Array | Uint32Array
   /** Altura total do dente (unidades do modelo), para enquadrar a câmera */
   height: number
+  /** Pontos sobre a superfície (x,y,z), sorteados por área — viram as partículas do estilhaçar */
+  surface: Float32Array
+}
+
+/** Gerador pseudoaleatório com semente (o desenho sai igual em toda visita) */
+export function seeded(seed = 7) {
+  let s = seed >>> 0
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0
+    let t = s
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** Sorteia `count` pontos na superfície da malha, proporcionalmente à área de cada triângulo */
+export function sampleSurface(positions: Float32Array, indices: ArrayLike<number>, count: number): Float32Array {
+  const tris = indices.length / 3
+  const cumulative = new Float64Array(tris)
+  let total = 0
+  for (let t = 0; t < tris; t++) {
+    const a = indices[t * 3] * 3, b = indices[t * 3 + 1] * 3, c = indices[t * 3 + 2] * 3
+    const ux = positions[b] - positions[a], uy = positions[b + 1] - positions[a + 1], uz = positions[b + 2] - positions[a + 2]
+    const vx = positions[c] - positions[a], vy = positions[c + 1] - positions[a + 1], vz = positions[c + 2] - positions[a + 2]
+    total += 0.5 * Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx)
+    cumulative[t] = total
+  }
+  const out = new Float32Array(count * 3)
+  const rand = seeded(11)
+  for (let i = 0; i < count; i++) {
+    // busca binária do triângulo sorteado
+    const r = rand() * total
+    let lo = 0, hi = tris - 1
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if (cumulative[mid] < r) lo = mid + 1
+      else hi = mid
+    }
+    const a = indices[lo * 3] * 3, b = indices[lo * 3 + 1] * 3, c = indices[lo * 3 + 2] * 3
+    let u = rand(), v = rand()
+    if (u + v > 1) {
+      u = 1 - u
+      v = 1 - v
+    }
+    for (let k = 0; k < 3; k++) out[i * 3 + k] = positions[a + k] + u * (positions[b + k] - positions[a + k]) + v * (positions[c + k] - positions[a + k])
+  }
+  return out
 }
 
 // ---------------------------------------------------------------------------
@@ -114,7 +162,7 @@ function gradient(x: number, y: number, z: number, out: Float32Array, o: number)
 /**
  * @param cell tamanho da célula da grade (menor = mais detalhe e mais triângulos)
  */
-export function buildToothMesh(cell = 0.032): ToothMesh {
+export function buildToothMesh(cell = 0.032, samples = 0): ToothMesh {
   const min = [-1.02, -1.42, -0.86]
   const max = [1.02, 1.26, 0.86]
   const nx = Math.ceil((max[0] - min[0]) / cell) + 1
@@ -234,5 +282,5 @@ export function buildToothMesh(cell = 0.032): ToothMesh {
   for (let p = 1; p < positions.length; p += 3) positions[p] -= midY
 
   const indices = count < 65536 ? new Uint16Array(idx) : new Uint32Array(idx)
-  return { positions, normals, ao, indices, height: maxY - minY }
+  return { positions, normals, ao, indices, height: maxY - minY, surface: sampleSurface(positions, indices, samples) }
 }

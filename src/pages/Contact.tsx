@@ -30,10 +30,10 @@ export default function Contact() {
         description="Tire dúvidas, peça orientações ou agende sua avaliação. Respondemos pelo WhatsApp em horário comercial."
       />
 
-      <section className="bg-navy-900 pb-24 text-pearl sm:pb-36" aria-label="Canais de atendimento">
+      <section data-scene="drift" className="bg-navy-900 pb-24 text-pearl sm:pb-36" aria-label="Canais de atendimento">
         <div className="site-container">
           <Reveal stagger={0.08} y={40} className="grid gap-4 lg:grid-cols-3">
-            <article className="contact-card flex flex-col rounded-[1.75rem] p-7 sm:p-10 lg:col-span-2">
+            <article data-tilt="4" className="contact-card relative flex flex-col overflow-hidden rounded-[1.75rem] p-7 sm:p-10 lg:col-span-2">
               <p className="label-caps flex items-center gap-3 text-gold">
                 <WhatsAppIcon className="size-4" /> WhatsApp
               </p>
@@ -61,7 +61,7 @@ export default function Contact() {
               </div>
             </article>
 
-            <article className="contact-card flex flex-col rounded-[1.75rem] p-7 sm:p-10">
+            <article data-tilt="4" className="contact-card relative flex flex-col overflow-hidden rounded-[1.75rem] p-7 sm:p-10">
               <p className="label-caps flex items-center justify-between gap-3 text-gold">
                 Horários
                 <span className={cn('inline-flex items-center gap-2 rounded-full px-3 py-1 text-[0.58rem]', status.open ? 'bg-success/15 text-success' : 'bg-pearl/[0.06] text-pearl/60')}>
@@ -86,7 +86,7 @@ export default function Contact() {
               <p className="mt-auto pt-6 text-sm text-pearl/50">{status.label}</p>
             </article>
 
-            <article className="contact-card flex flex-col rounded-[1.75rem] p-7 sm:p-10">
+            <article data-tilt="4" className="contact-card relative flex flex-col overflow-hidden rounded-[1.75rem] p-7 sm:p-10">
               <p className="label-caps flex items-center gap-3 text-gold">
                 <InstagramIcon className="size-4" /> Instagram
               </p>
@@ -104,14 +104,14 @@ export default function Contact() {
               </a>
             </article>
 
-            <article className="contact-card flex flex-col rounded-[1.75rem] p-7 sm:p-10 lg:col-span-2">
+            <article data-tilt="4" className="contact-card relative flex flex-col overflow-hidden rounded-[1.75rem] p-7 sm:p-10 lg:col-span-2">
               <p className="label-caps flex items-center gap-3 text-gold">
                 <MapPin className="size-4" /> Onde estamos
               </p>
               <p className="mt-6 font-display text-[clamp(2rem,3.6vw,3.2rem)] leading-tight">{CLINIC.address || CLINIC.cityState}</p>
               {CLINIC.address && <p className="mt-2 text-pearl/60">{CLINIC.cityState}</p>}
               <div className="mt-8 flex flex-wrap gap-3 lg:mt-auto lg:pt-10">
-                <Button href={MAP_DIRECTIONS_URL} variant="outline">
+                <Button href={MAP_DIRECTIONS_URL} variant="outline" magnetic>
                   Como chegar
                 </Button>
               </div>
@@ -147,7 +147,7 @@ function MessageForm() {
   const field = 'w-full rounded-2xl bg-navy-900/[0.05] px-5 py-4 text-navy-900 outline-none ring-1 ring-navy-900/10 transition-[box-shadow,background-color] placeholder:text-navy-900/40 focus:bg-white focus:ring-2 focus:ring-[var(--gold-ink)]'
 
   return (
-    <section className="bg-pearl py-24 text-navy-900 sm:py-36" aria-labelledby="mensagem-titulo">
+    <section data-scene-cover className="bg-pearl py-24 text-navy-900 sm:py-36" aria-labelledby="mensagem-titulo">
       <div className="site-container grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
         <div>
           <Reveal y={16} className="flex items-center gap-4">
@@ -206,7 +206,7 @@ function MessageForm() {
 function MapBlock() {
   const [show, setShow] = useState(false)
   return (
-    <section className="bg-navy-900 py-24 text-pearl sm:py-28" aria-label="Mapa">
+    <section data-scene="field" className="bg-navy-900 py-24 text-pearl sm:py-28" aria-label="Mapa">
       <div className="site-container">
         <div className="relative aspect-[4/5] overflow-hidden rounded-[2rem] bg-navy-800 sm:aspect-[16/7]">
           {show ? (
@@ -217,8 +217,10 @@ function MapBlock() {
               <MapPin className="size-10 text-gold" strokeWidth={1.4} />
               <p className="font-display text-[clamp(2rem,4vw,3.4rem)] leading-tight">{CLINIC.address || CLINIC.cityState}</p>
               <div className="flex flex-wrap justify-center gap-3">
-                <Button onClick={() => setShow(true)}>Ver mapa</Button>
-                <Button href={MAP_DIRECTIONS_URL} variant="outline">
+                <Button onClick={() => setShow(true)} magnetic>
+                  Ver mapa
+                </Button>
+                <Button href={MAP_DIRECTIONS_URL} variant="outline" magnetic>
                   Como chegar
                 </Button>
               </div>

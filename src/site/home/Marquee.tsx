@@ -12,8 +12,9 @@ function Sparkle() {
 }
 
 /**
- * Letreiro infinito que acelera e inverte o sentido conforme a velocidade da rolagem.
- * Só roda enquanto está visível; move apenas `transform` de uma faixa já rasterizada.
+ * Letreiro infinito que acelera, inverte o sentido e CURVA conforme a velocidade da rolagem
+ * (descendo, a faixa vira um sorriso; subindo, se inverte). Só roda enquanto está visível;
+ * move apenas `transform` (a faixa e cada palavra).
  */
 export function Marquee() {
   const ref = useRef<HTMLElement>(null)
@@ -30,6 +31,21 @@ export function Marquee() {
       const setSkew = gsap.quickSetter(track, 'skewX', 'deg')
       let skew = 0
 
+      // Curva: cada palavra desce/sobe numa parábola (posição na tela²) e gira pela tangente
+      const items = gsap.utils.toArray<HTMLElement>('[data-mq-item]', ref.current)
+      const setY = items.map((el) => gsap.quickSetter(el, 'y', 'px'))
+      const setRot = items.map((el) => gsap.quickSetter(el, 'rotation', 'deg'))
+      let centers: number[] = []
+      let viewW = window.innerWidth
+      const measure = () => {
+        half = track.scrollWidth / 2
+        viewW = window.innerWidth
+        centers = items.map((el) => el.offsetLeft + el.offsetWidth / 2)
+      }
+      measure()
+      let bend = 0
+      let curved = false
+
       const tick = (_t: number, deltaMs: number) => {
         const dt = Math.min(deltaMs, 50) / 1000
         boost *= Math.pow(0.04, dt) // a velocidade extra se dissipa em ~1 s
@@ -37,8 +53,29 @@ export function Marquee() {
         if (x <= -half) x += half
         if (x > 0) x -= half
         setX(x)
-        skew += (Math.max(-7, Math.min(7, -direction * boost * 0.012)) - skew) * Math.min(1, dt * 8)
+        skew += (Math.max(-4, Math.min(4, -direction * boost * 0.008)) - skew) * Math.min(1, dt * 8)
         setSkew(skew)
+        // descendo (direction -1) → sorriso: as pontas sobem
+        const target = Math.max(-1, Math.min(1, boost / 600)) * (direction === -1 ? -1 : 1) * Math.min(90, viewW * 0.07)
+        bend += (target - bend) * Math.min(1, dt * 6)
+        if (Math.abs(bend) < 0.05) {
+          if (curved) {
+            items.forEach((_, i) => {
+              setY[i](0)
+              setRot[i](0)
+            })
+            curved = false
+          }
+          return
+        }
+        curved = true
+        const halfW = viewW / 2
+        for (let i = 0; i < items.length; i++) {
+          const u = (centers[i] + x - halfW) / halfW
+          if (u < -1.6 || u > 1.6) continue
+          setY[i](bend * u * u)
+          setRot[i]((Math.atan((2 * bend * u) / halfW) * 180) / Math.PI)
+        }
       }
 
       ScrollTrigger.create({
@@ -50,9 +87,7 @@ export function Marquee() {
           direction = self.direction === 1 ? -1 : 1
           boost = Math.min(900, Math.abs(self.getVelocity()) * 0.35)
         },
-        onRefresh: () => {
-          half = track.scrollWidth / 2
-        },
+        onRefresh: measure,
       })
       return () => gsap.ticker.remove(tick)
     },
@@ -62,7 +97,7 @@ export function Marquee() {
   const row = (
     <>
       {WORDS.map((word, i) => (
-        <span key={word} className="inline-flex items-center">
+        <span key={word} data-mq-item className="inline-flex items-center">
           <span className={i % 2 ? 'marquee-outline italic' : undefined}>{word}</span>
           <Sparkle />
         </span>
@@ -71,7 +106,7 @@ export function Marquee() {
   )
 
   return (
-    <section ref={ref} aria-label="Tratamentos" className="marquee relative overflow-hidden border-y border-pearl/10 bg-navy-900 py-7 text-pearl sm:py-10">
+    <section ref={ref} data-scene="burst" aria-label="Tratamentos" className="marquee relative overflow-hidden border-y border-pearl/10 bg-navy-900 py-7 text-pearl sm:py-10">
       <div className="marquee__track whitespace-nowrap font-display text-[clamp(2.6rem,7.5vw,7rem)] leading-none tracking-[-0.02em]">
         <span className="inline-flex items-center">{row}</span>
         <span className="inline-flex items-center" aria-hidden>

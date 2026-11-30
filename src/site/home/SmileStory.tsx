@@ -92,7 +92,7 @@ export function SmileStory() {
   }
 
   return (
-    <section ref={ref} className="relative bg-navy-950 text-pearl" aria-labelledby="transformacao-titulo">
+    <section ref={ref} data-scene="arch" className="relative bg-navy-950 text-pearl" aria-labelledby="transformacao-titulo">
       <div data-pin className="relative flex h-svh flex-col overflow-hidden">
         <div aria-hidden className="story-glow pointer-events-none absolute inset-0" />
         <div className="site-container relative grid flex-1 content-center gap-8 py-20 lg:grid-cols-[0.8fr_1.2fr] lg:items-center lg:gap-16">

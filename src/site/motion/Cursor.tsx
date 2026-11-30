@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { gsap, hasFinePointer, prefersReducedMotion } from '@/site/motion/gsap'
 
+const TRAIL = 12
+
 /**
- * Cursor personalizado (só com mouse): um ponto que acompanha na hora e um anel que
- * vem atrás com inércia. Elementos podem pedir um rótulo: data-cursor="Arraste".
- * Links e botões ampliam o anel. Tudo com transform — zero recálculo de layout.
+ * Cursor personalizado (só com mouse): um ponto que acompanha na hora, um anel que
+ * vem atrás com inércia e um rastro de luz que segue o movimento. Elementos podem pedir
+ * um rótulo: data-cursor="Arraste". Links e botões ampliam o anel (e o rastro some).
+ * Tudo com transform — zero recálculo de layout; o rastro só anima enquanto se move.
  */
 export function Cursor() {
   const [enabled] = useState(() => hasFinePointer() && !prefersReducedMotion())
@@ -12,6 +15,7 @@ export function Cursor() {
   const dotRef = useRef<HTMLDivElement>(null)
   const ringRef = useRef<HTMLDivElement>(null)
   const labelRef = useRef<HTMLSpanElement>(null)
+  const trailRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!enabled) return
@@ -26,6 +30,30 @@ export function Cursor() {
     let visible = false
     let state = ''
     let text = ''
+
+    // Rastro: cada ponto persegue o anterior (o 1º persegue o mouse)
+    const dots = Array.from(trailRef.current!.children) as HTMLElement[]
+    const pts = dots.map(() => ({ x: -100, y: -100 }))
+    const aim = { x: -100, y: -100 }
+    let trailOn = false
+    const trailTick = (_t: number, deltaMs: number) => {
+      const f = Math.min(deltaMs, 50) / 16.67
+      let lead = aim
+      let moving = false
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i]
+        const k = 1 - Math.pow(1 - (0.5 - i * 0.018), f)
+        p.x += (lead.x - p.x) * k
+        p.y += (lead.y - p.y) * k
+        if (Math.abs(lead.x - p.x) + Math.abs(lead.y - p.y) > 0.3) moving = true
+        dots[i].style.transform = `translate3d(${p.x}px, ${p.y}px, 0) scale(${1 - i / (pts.length + 2)})`
+        lead = p
+      }
+      if (!moving) {
+        gsap.ticker.remove(trailTick)
+        trailOn = false
+      }
+    }
 
     const setState = (next: string, nextText = '') => {
       if (next !== state) {
@@ -43,10 +71,20 @@ export function Cursor() {
       gsap.set(dot, { x: e.clientX, y: e.clientY })
       ringX(e.clientX)
       ringY(e.clientY)
+      aim.x = e.clientX
+      aim.y = e.clientY
       if (!visible) {
         visible = true
         gsap.set(ring, { x: e.clientX, y: e.clientY })
+        pts.forEach((p) => {
+          p.x = e.clientX
+          p.y = e.clientY
+        })
         root.dataset.visible = 'true'
+      }
+      if (!trailOn) {
+        trailOn = true
+        gsap.ticker.add(trailTick)
       }
     }
     const onOver = (e: PointerEvent) => {
@@ -77,12 +115,18 @@ export function Cursor() {
       document.documentElement.removeEventListener('pointerleave', onLeave)
       window.removeEventListener('pointerdown', onDown)
       window.removeEventListener('pointerup', onUp)
+      gsap.ticker.remove(trailTick)
     }
   }, [enabled])
 
   if (!enabled) return null
   return (
     <div ref={rootRef} className="cursor" data-visible="false" aria-hidden>
+      <div ref={trailRef} className="cursor__trail">
+        {Array.from({ length: TRAIL }, (_, i) => (
+          <span key={i} style={{ opacity: 0.55 * (1 - i / TRAIL) }} />
+        ))}
+      </div>
       <div ref={ringRef} className="cursor__ring">
         <div className="cursor__ring-inner">
           <span ref={labelRef} className="cursor__label" />

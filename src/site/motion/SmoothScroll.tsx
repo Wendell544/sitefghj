@@ -10,6 +10,8 @@ type ScrollApi = {
   /** Trava a rolagem (menu aberto, apresentação) */
   lock: () => void
   unlock: () => void
+  /** Posição atual da rolagem suave (Lenis) — null quando a rolagem é a nativa */
+  getY: () => number | null
 }
 
 /** Altura do cabeçalho fixo: âncoras param logo abaixo dele */
@@ -66,6 +68,9 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
       unlock() {
         lenisRef.current?.start()
         document.documentElement.classList.remove('scroll-locked')
+      },
+      getY() {
+        return lenisRef.current ? lenisRef.current.scroll : null
       },
     }),
     [],

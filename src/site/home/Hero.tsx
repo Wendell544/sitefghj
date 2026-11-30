@@ -1,43 +1,26 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { gsap, useGSAP, prefersReducedMotion } from '@/site/motion/gsap'
-import { usePageEntered } from '@/site/motion/PageTransition'
-import { Reveal, SplitReveal } from '@/site/motion/reveal'
-import { ToothStage } from '@/site/webgl/ToothStage'
-import type { ToothRenderer } from '@/site/webgl/tooth-renderer'
+import { Counter, Reveal, SplitReveal } from '@/site/motion/reveal'
+import { HeroTooth } from '@/site/scene/HeroTooth'
 import { Button } from '@/site/ui/Button'
 import { WhatsAppIcon } from '@/components/brand/icons'
 import { CLINIC } from '@/lib/clinic'
 import { clinicWhatsAppUrl } from '@/lib/whatsapp'
 
 /**
- * Topo da página inicial: título gigante que sobe linha a linha, dente 3D interativo
- * (arraste para girar) e, ao rolar, o dente gira e se afasta enquanto o título sobe.
+ * Topo da página inicial: título gigante que sobe palavra a palavra e o dente de cristal
+ * (desenhado pela cena 3D global, arraste para girar). Ao rolar, o texto sobe mais rápido
+ * e esmaece (parallax) enquanto o dente gira e se desfaz em partículas.
  */
 export function Hero() {
   const ref = useRef<HTMLElement>(null)
-  const entered = usePageEntered()
-  const rendererRef = useRef<ToothRenderer | null>(null)
-  const [hasRenderer, setHasRenderer] = useState(false)
   const [touched, setTouched] = useState(false)
-
-  const onRenderer = useCallback((renderer: ToothRenderer | null) => {
-    rendererRef.current = renderer
-    setHasRenderer(Boolean(renderer))
-  }, [])
-
-  // O dente entra junto com o título (depois da apresentação/cortina)
-  useEffect(() => {
-    if (entered && hasRenderer) rendererRef.current?.appear()
-  }, [entered, hasRenderer])
 
   useGSAP(
     () => {
       if (prefersReducedMotion()) return
       const trigger = { trigger: ref.current, start: 'top top', end: 'bottom top', scrub: true }
-      // Rolagem: o dente gira e recua; o texto sobe mais rápido e esmaece (parallax)
-      gsap.to({}, { scrollTrigger: { ...trigger, onUpdate: (self) => rendererRef.current?.setScroll(self.progress) } })
       gsap.to('[data-hero-copy]', { yPercent: -22, opacity: 0.15, ease: 'none', scrollTrigger: trigger })
-      gsap.to('[data-hero-stage]', { yPercent: 12, ease: 'none', scrollTrigger: trigger })
     },
     { scope: ref },
   )
@@ -45,6 +28,7 @@ export function Hero() {
   return (
     <section
       ref={ref}
+      data-scene="hero"
       className="relative isolate overflow-hidden bg-navy-900 text-pearl"
       aria-labelledby="hero-title"
       onPointerDown={() => !touched && setTouched(true)}
@@ -71,7 +55,7 @@ export function Hero() {
             data-hero-stage
             className="relative -mx-[var(--site-pad)] h-[34svh] max-h-[24rem] min-h-[14.5rem] [grid-area:stage] sm:h-[44svh] lg:mx-0 lg:h-[min(72svh,50rem)] lg:max-h-none"
           >
-            <ToothStage className="absolute inset-0" onRenderer={onRenderer} />
+            <HeroTooth className="absolute inset-0" />
             <p
               aria-hidden
               className="hero-hint label-caps pointer-events-none absolute bottom-[4%] left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-pearl/15 bg-navy-900/75 px-4 py-2 text-[0.58rem] text-pearl/70 transition-opacity duration-700 lg:bottom-[9%]"
@@ -93,7 +77,7 @@ export function Hero() {
               <Button to="/agendamento" size="lg" magnetic>
                 Agendar avaliação
               </Button>
-              <Button href={clinicWhatsAppUrl()} variant="outline" size="lg" icon={<WhatsAppIcon className="size-4" />}>
+              <Button href={clinicWhatsAppUrl()} variant="outline" size="lg" icon={<WhatsAppIcon className="size-4" />} magnetic>
                 WhatsApp
               </Button>
             </Reveal>
@@ -110,13 +94,13 @@ export function Hero() {
             <div>
               <dt className="sr-only">Casos publicados</dt>
               <dd>
-                <span className="font-display text-2xl text-pearl">{CLINIC.stats.cases}+</span> casos publicados
+                <Counter value={CLINIC.stats.cases} suffix="+" trigger="enter" delay={0.9} duration={2.4} className="font-display text-2xl text-pearl" /> casos publicados
               </dd>
             </div>
             <div>
               <dt className="sr-only">Seguidores</dt>
               <dd>
-                <span className="font-display text-2xl text-pearl">{(Math.floor(CLINIC.stats.followers / 100) * 100).toLocaleString('pt-BR')}+</span>{' '}
+                <Counter value={Math.floor(CLINIC.stats.followers / 100) * 100} suffix="+" trigger="enter" delay={1} duration={2.6} className="font-display text-2xl text-pearl" />{' '}
                 seguidores
               </dd>
             </div>

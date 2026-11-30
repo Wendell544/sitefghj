@@ -34,7 +34,7 @@ export function Footer() {
   )
 
   return (
-    <footer ref={ref} className="relative overflow-hidden bg-navy-950 text-pearl">
+    <footer ref={ref} data-scene="drift" className="relative overflow-hidden bg-navy-950 text-pearl">
       <div className="site-container grid gap-14 pt-24 sm:pt-32 lg:grid-cols-[1.3fr_1fr]">
         <div>
           <p className="label-caps text-gold">Dental Clin · {CLINIC.cityState}</p>
@@ -45,7 +45,7 @@ export function Footer() {
             <Button to="/agendamento" size="lg" magnetic>
               Agendar avaliação
             </Button>
-            <Button href={clinicWhatsAppUrl()} variant="outline" size="lg" icon={<WhatsAppIcon className="size-4" />}>
+            <Button href={clinicWhatsAppUrl()} variant="outline" size="lg" icon={<WhatsAppIcon className="size-4" />} magnetic>
               WhatsApp
             </Button>
           </div>
@@ -113,6 +113,10 @@ export function Footer() {
           </a>
         </p>
       </div>
+
+      {/* Palco do 3D ("contato final"): as partículas voltam e o dente de cristal se remonta
+          logo acima do letreiro. Só ganha altura com a cena ligada. */}
+      <div aria-hidden className="footer-stage" data-scene="assemble" data-scene-anchor="footer" />
 
       <p data-wordmark aria-hidden className="footer-wordmark select-none overflow-hidden whitespace-nowrap text-center font-display leading-[0.8]">
         {Array.from('Dental Clin').map((ch, i) => (
