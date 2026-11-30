@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { gsap, useGSAP, prefersReducedMotion } from '@/site/motion/gsap'
+import { gsap, useGSAP, hasFinePointer, prefersReducedMotion } from '@/site/motion/gsap'
 import { useSmoothScroll } from '@/site/motion/SmoothScroll'
 import { Reveal, SplitReveal } from '@/site/motion/reveal'
 import { SiteLink } from '@/site/motion/PageTransition'
@@ -28,6 +28,7 @@ export function TreatmentStack() {
       const bar = rail.querySelector<HTMLElement>('[data-rail-bar]')!
       const cards = gsap.utils.toArray<HTMLElement>('[data-card]', rail)
       const n = cards.length
+      const fine = hasFinePointer()
       rail.classList.add('is-rail')
 
       const shades = cards.map((c) => c.querySelector<HTMLElement>('[data-card-shade]')!)
@@ -61,24 +62,27 @@ export function TreatmentStack() {
         x1 = viewW / 2 - (trackLeft + offs[n - 1] + widths[n - 1] / 2)
       }
 
-      // Cada cartão se posiciona pela distância até o centro (em "cartões"): 0 = o da vez
+      // Cada cartão se posiciona pela distância até o centro (em "cartões"): 0 = o da vez.
+      // Perto do centro há uma "zona de descanso": o cartão fica reto e aceso (nada de apagado).
       const update = () => {
         const x = Number(gsap.getProperty(track, 'x'))
-        const artShift = viewW < 1024 ? 26 : 54
+        const artShift = viewW < 1024 ? 22 : 44
         for (let i = 0; i < n; i++) {
           const d = (trackLeft + offs[i] + widths[i] / 2 + x - viewW / 2) / step
           const a = Math.max(-1.6, Math.min(1.6, d))
-          const near = Math.min(1, Math.abs(a))
-          // gira pela borda de dentro: quem vem espera à direita, quem sai dobra para a esquerda
           const side = a < 0 ? -1 : 1
+          const m = Math.max(0, Math.abs(a) - 0.16) / 0.84
+          const e = Math.min(1, m)
+          const soft = e * e * (3 - 2 * e)
+          // gira pela borda de dentro: quem vem espera à direita, quem sai dobra para a esquerda
           if (side !== origin[i]) {
             origin[i] = side
             cards[i].style.transformOrigin = side < 0 ? '100% 50%' : '0% 50%'
           }
-          set.rot[i](a * 24)
-          set.scale[i](1 - near * 0.1)
-          set.z[i](-Math.abs(a) * 90)
-          set.shade[i](near * 0.62)
+          set.rot[i](side * (22 * soft + 8 * Math.max(0, m - 1)))
+          set.scale[i](1 - soft * 0.08)
+          set.z[i](-m * 80)
+          set.shade[i](soft * 0.42)
           set.art[i](-a * artShift)
         }
       }
@@ -99,26 +103,53 @@ export function TreatmentStack() {
             start: 'center center',
             end: () => `+=${Math.max(1, Math.round((x0 - x1) * 0.9))}`,
             pin: true,
-            scrub: 0.6,
-            anticipatePin: 1,
+            // no computador a rolagem já é suave (Lenis): sem segunda suavização, nada de atraso
+            scrub: fine ? true : 0.35,
+            anticipatePin: fine ? 0 : 1,
             invalidateOnRefresh: true,
             onRefreshInit: measure,
             onUpdate: (self) => {
               bar.style.transform = `scaleX(${self.progress})`
+              queueSnap()
             },
           },
         },
       )
 
-      // Entrada: os cartões sobem girando em 3D quando o trilho aparece
+      // Ao parar de rolar no meio do caminho, o trilho assenta no cartão mais próximo
+      let snapTimer = 0
+      let touching = false
+      const snap = () => {
+        const st = tween.scrollTrigger
+        if (!st || !st.isActive || touching || drag?.on || n < 2) return
+        const target = Math.round(st.progress * (n - 1)) / (n - 1)
+        const y = st.start + (st.end - st.start) * target
+        const now = scroll.getY() ?? window.scrollY
+        if (Math.abs(y - now) > 3) scroll.scrollTo(y, { duration: 0.7 })
+      }
+      function queueSnap() {
+        window.clearTimeout(snapTimer)
+        snapTimer = window.setTimeout(snap, 220)
+      }
+      const onTouchStart = () => {
+        touching = true
+      }
+      const onTouchEnd = () => {
+        touching = false
+        queueSnap()
+      }
+      window.addEventListener('touchstart', onTouchStart, { passive: true })
+      window.addEventListener('touchend', onTouchEnd, { passive: true })
+      window.addEventListener('touchcancel', onTouchEnd, { passive: true })
+
+      // Entrada: os cartões sobem quando o trilho aparece
       gsap.from(cards, {
-        yPercent: 18,
-        rotationX: -14,
+        yPercent: 14,
         opacity: 0,
-        duration: 1.3,
-        stagger: 0.09,
+        duration: 1.2,
+        stagger: 0.08,
         ease: 'expo.out',
-        scrollTrigger: { trigger: rail, start: 'top 82%', once: true },
+        scrollTrigger: { trigger: rail, start: 'top 85%', once: true },
       })
 
       // Teclado: focar um botão de um cartão fora da tela rola até ele
@@ -131,16 +162,25 @@ export function TreatmentStack() {
       }
 
       // Arrastar para o lado (mouse ou dedo) também avança o trilho — converte em rolagem da página
-      let drag: { id: number; x: number; y: number; from: number; on: boolean } | null = null
+      let drag: { id: number; x: number; y: number; from: number; on: boolean; dx: number; start: number } | null = null
       let dragged = false
       const onDown = (e: PointerEvent) => {
         if ((e.pointerType === 'mouse' && e.button !== 0) || (e.target as Element).closest('a, button')) return
-        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, from: scroll.getY() ?? window.scrollY, on: false }
+        drag = {
+          id: e.pointerId,
+          x: e.clientX,
+          y: e.clientY,
+          from: scroll.getY() ?? window.scrollY,
+          on: false,
+          dx: 0,
+          start: tween.scrollTrigger?.progress ?? 0,
+        }
       }
       const onMove = (e: PointerEvent) => {
         const st = tween.scrollTrigger
         if (!drag || e.pointerId !== drag.id || !st) return
         const dx = e.clientX - drag.x
+        drag.dx = dx
         if (!drag.on) {
           if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(e.clientY - drag.y)) return
           drag.on = true
@@ -152,7 +192,17 @@ export function TreatmentStack() {
         scroll.scrollTo(Math.max(st.start, Math.min(st.end, drag.from - dx * ratio)), { immediate: true })
       }
       const onUp = () => {
-        if (drag?.on) rail.classList.remove('is-dragging')
+        const st = tween.scrollTrigger
+        if (drag?.on && st && n > 1) {
+          rail.classList.remove('is-dragging')
+          // gesto claro para o lado = próximo (ou anterior) cartão, como num carrossel
+          const from = Math.round(drag.start * (n - 1))
+          const to = Math.abs(drag.dx) > 30 ? Math.max(0, Math.min(n - 1, from + (drag.dx < 0 ? 1 : -1))) : Math.round(st.progress * (n - 1))
+          drag = null
+          window.clearTimeout(snapTimer)
+          scroll.scrollTo(st.start + (st.end - st.start) * (to / (n - 1)), { duration: 0.7 })
+          return
+        }
         drag = null
       }
       // depois de arrastar, o clique que sobra não abre link
@@ -180,6 +230,10 @@ export function TreatmentStack() {
         track.removeEventListener('pointerup', onUp)
         track.removeEventListener('pointercancel', onUp)
         track.removeEventListener('click', onClick, true)
+        window.removeEventListener('touchstart', onTouchStart)
+        window.removeEventListener('touchend', onTouchEnd)
+        window.removeEventListener('touchcancel', onTouchEnd)
+        window.clearTimeout(snapTimer)
         rail.classList.remove('is-rail', 'is-dragging')
       }
     },

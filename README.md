@@ -25,9 +25,9 @@ Site de luxo + agendamento online + painel administrativo da **Dental Clin**, cl
   dourado, letras da marca subindo e uma cortina que revela o site. Espera de verdade as fontes e o
   dente 3D ficarem prontos (com limite de tempo), toca uma vez por visita e pode ser pulada.
 - **Uma única cena 3D (Three.js) fixa atrás do site inteiro** — nunca na frente de botões ou
-  textos. Um **dente de cristal** perolado com raízes douradas (transmissão real, reflexo suave,
-  leve iridescência; iluminação de estúdio feita com *lightformers* locais → mapa de ambiente, sem
-  HDR externo), gerado por código num Web Worker. No topo ele flutua e inclina seguindo o mouse
+  textos. Um **dente de cristal** perolado com raízes douradas (refração do fundo calculada no
+  próprio shader, reflexo suave, leve iridescência; iluminação de estúdio feita com *lightformers*
+  locais → mapa de ambiente, sem HDR externo), gerado por código num Web Worker. No topo ele flutua e inclina seguindo o mouse
   (no celular, a inclinação do aparelho e o toque); arrastar gira com inércia, tocar faz um brilho
   atravessá-lo. Ao descer, **a cena muda a cada seção**: o dente gira e **se desfaz em partículas
   brilhantes** (cada partícula sai exatamente de onde o cristal se dissolve, com borda dourada) →
@@ -115,16 +115,22 @@ desenhado pela placa de vídeo (custo mínimo); `?webgl=0` no endereço mostra a
 
 | Item | Valor |
 | --- | --- |
-| Draw calls por quadro | **4** (fundo, passe de transmissão, dente, partículas) — limite pedido: 100 |
+| Draw calls por quadro | **3** (fundo, dente, partículas) — sem passe extra de transmissão; limite pedido: 100 |
 | Triângulos | **≈25 mil** (≈16 mil em aparelhos modestos) — limite: 100 mil |
-| Partículas | 16 mil no computador · 7 mil no celular (uma única chamada) |
-| Resolução | no máximo 1,5× (1,25× em aparelhos modestos) |
-| JavaScript por quadro | menos de 1 ms (só uniforms; posições das seções ficam em cache) |
+| Partículas | 10 mil no computador · 5 mil no celular (uma única chamada) |
+| Resolução | no máximo 1,25× (1× em aparelhos modestos); antisserrilhado só em telas comuns |
+| JavaScript por quadro | menos de 1 ms (só uniforms; posições das seções ficam em cache, medidas sem depender de animações) |
+| Parado | a animação ambiente desenha a 30 qps (rolou, mexeu o mouse ou tocou → volta a 60) |
 | Carregamento | 142 KB (gzip) **depois** do conteúdo, quando o navegador fica ocioso — o texto nunca espera o 3D |
 
 - Para quando a aba fica oculta, quando uma seção clara cobre a tela inteira e com o menu aberto.
-- **Regulador de desempenho**: abaixo de ~40 fps reduz a resolução, depois as partículas e, se
-  ainda pesar, desliga a cena (as seções voltam ao fundo original e o dente vira vetor).
+- **Regulador de desempenho**: abaixo de ~48 qps reduz a resolução e as partículas, depois os
+  efeitos do material e, se ainda pesar, desliga a cena (as seções voltam ao fundo original e o
+  dente vira vetor). Na mesma máquina sem placa de vídeo, a rolagem ficou ~12× mais leve que na
+  primeira versão da cena.
+- Dente e arcada **presos ao conteúdo**: o dente acompanha o topo e o palco do rodapé; a arcada
+  da "Transformação" se encaixa no espaço livre acima/abaixo do conteúdo (e some se não houver
+  espaço, em vez de cobrir texto).
 - **"Reduzir movimento"**: versão calma — nada gira ou flutua sozinho, as formas trocam por
   esmaecimento e a cena só redesenha quando a página rola.
 - Sem WebGL (ou `?webgl=0`), o site fica exatamente como antes, com o dente em vetor.

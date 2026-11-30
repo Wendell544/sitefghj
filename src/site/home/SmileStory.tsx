@@ -95,7 +95,10 @@ export function SmileStory() {
     <section ref={ref} data-scene="arch" className="relative bg-navy-950 text-pearl" aria-labelledby="transformacao-titulo">
       <div data-pin className="relative flex h-svh flex-col overflow-hidden">
         <div aria-hidden className="story-glow pointer-events-none absolute inset-0" />
-        <div className="site-container relative grid flex-1 content-center gap-8 py-20 lg:grid-cols-[0.8fr_1.2fr] lg:items-center lg:gap-16">
+        <div
+          data-scene-content
+          className="site-container relative grid flex-1 content-center gap-8 py-20 lg:grid-cols-[0.8fr_1.2fr] lg:items-center lg:gap-16"
+        >
           <div>
             <p className="flex items-center gap-4">
               <span aria-hidden className="h-px w-10 bg-gold" />
@@ -126,7 +129,8 @@ export function SmileStory() {
             </ol>
           </div>
 
-          <div>
+          {/* a arcada 3D de partículas se posiciona pelo eixo desta coluna, no espaço livre */}
+          <div data-scene-anchor="smile">
             <SmileMorph className="mx-auto max-w-[46rem]" />
             <div className="mx-auto mt-8 max-w-[38rem]">
               <div className="flex items-center justify-between text-[0.62rem]">

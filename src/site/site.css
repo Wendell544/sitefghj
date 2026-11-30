@@ -188,6 +188,9 @@
   .tilt-glare.is-on {
     opacity: 1;
   }
+  .tilt-glare {
+    will-change: transform, opacity;
+  }
   .value-card .tilt-glare {
     --glare: 201 168 106;
     background: radial-gradient(closest-side, rgb(201 168 106 / 0.16), transparent);
@@ -564,6 +567,12 @@
     width: max-content;
     will-change: transform;
   }
+  /* a curva do letreiro (só no computador) move cada palavra: cada uma na sua camada */
+  @media (hover: hover) and (pointer: fine) {
+    .marquee [data-mq-item] {
+      will-change: transform;
+    }
+  }
 
   /* ---------------- Tratamentos: trilho 3D ----------------
      Sem animação (ou "reduzir movimento") é uma lista simples; com JS vira o trilho horizontal. */
@@ -595,6 +604,14 @@
   .treat-rail.is-rail .treat-rail__card {
     flex: none;
     width: min(72vw, 62rem);
+    /* camadas próprias: girar/escurecer/deslocar sem repintar o cartão a cada quadro */
+    will-change: transform;
+  }
+  .treat-rail.is-rail [data-card-art] {
+    will-change: transform;
+  }
+  .treat-rail.is-rail [data-card-shade] {
+    will-change: opacity;
   }
   @media (max-width: 1023px) {
     .treat-rail.is-rail .treat-rail__card {

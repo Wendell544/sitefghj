@@ -22,6 +22,11 @@ export function MotionEnhancer() {
     if (!hasFinePointer() || prefersReducedMotion()) return
     let current: HTMLElement | null = null
     let api: ReturnType<typeof engage> | null = null
+    // posição do cartão em cache: só é relida depois de rolar (nada de medir a cada movimento)
+    let rect: DOMRect | null = null
+    const onScroll = () => {
+      rect = null
+    }
 
     function engage(el: HTMLElement) {
       let glare = el.querySelector<HTMLElement>(':scope > .tilt-glare')
@@ -54,14 +59,15 @@ export function MotionEnhancer() {
         if (api) release(api)
         current = el
         api = el ? engage(el) : null
+        rect = null
         if (api) {
-          const r = el!.getBoundingClientRect()
-          gsap.set(api.glare, { x: e.clientX - r.left, y: e.clientY - r.top })
+          rect = el!.getBoundingClientRect()
+          gsap.set(api.glare, { x: e.clientX - rect.left, y: e.clientY - rect.top })
           api.glare.classList.add('is-on')
         }
       }
       if (!api) return
-      const r = api.el.getBoundingClientRect()
+      const r = (rect ??= api.el.getBoundingClientRect())
       const px = (e.clientX - r.left) / r.width
       const py = (e.clientY - r.top) / r.height
       api.ry((px - 0.5) * 2 * api.max)
@@ -75,9 +81,11 @@ export function MotionEnhancer() {
       current = null
     }
     window.addEventListener('pointermove', onMove, { passive: true })
+    window.addEventListener('scroll', onScroll, { passive: true })
     document.documentElement.addEventListener('pointerleave', onLeave)
     return () => {
       window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('scroll', onScroll)
       document.documentElement.removeEventListener('pointerleave', onLeave)
       onLeave()
     }

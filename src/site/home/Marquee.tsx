@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { gsap, ScrollTrigger, useGSAP, prefersReducedMotion } from '@/site/motion/gsap'
+import { gsap, ScrollTrigger, useGSAP, hasFinePointer, prefersReducedMotion } from '@/site/motion/gsap'
 
 const WORDS = ['Lentes de contato dental', 'Facetas em resina', 'Clareamento', 'Implantes', 'Ortodontia', 'Restaurações']
 
@@ -31,8 +31,9 @@ export function Marquee() {
       const setSkew = gsap.quickSetter(track, 'skewX', 'deg')
       let skew = 0
 
-      // Curva: cada palavra desce/sobe numa parábola (posição na tela²) e gira pela tangente
-      const items = gsap.utils.toArray<HTMLElement>('[data-mq-item]', ref.current)
+      // Curva: cada palavra desce/sobe numa parábola (posição na tela²) e gira pela tangente.
+      // Só no computador; no celular o letreiro apenas acelera (mais leve).
+      const items = hasFinePointer() ? gsap.utils.toArray<HTMLElement>('[data-mq-item]', ref.current) : []
       const setY = items.map((el) => gsap.quickSetter(el, 'y', 'px'))
       const setRot = items.map((el) => gsap.quickSetter(el, 'rotation', 'deg'))
       let centers: number[] = []
