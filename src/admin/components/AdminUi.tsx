@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 import { motion } from 'framer-motion'
 import type { LucideIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { AnimatedCounter } from '@/components/effects/AnimatedCounter'
+import { SpotlightCard } from '@/components/effects/Spotlight'
 import { STATUS_LABEL, type AppointmentStatus } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -42,15 +44,19 @@ export function StatCard({
     <motion.div
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, delay: index * 0.06, ease: [0.22, 1, 0.36, 1] }}
-      className="border-gold-gradient relative overflow-hidden rounded-2xl bg-gradient-to-b from-navy-700/50 to-navy-850/80 p-5"
+      transition={{ duration: 0.6, delay: index * 0.06, ease: [0.16, 1, 0.3, 1] }}
+      className="lift rounded-2xl"
     >
+      <SpotlightCard size={300} className="border-gold-gradient h-full overflow-hidden rounded-2xl bg-gradient-to-b from-navy-700/50 to-navy-850/80 p-5">
       <div className="flex items-center justify-between gap-2">
         <span className="truncate text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground sm:tracking-[0.2em]">{label}</span>
         <Icon className="size-4 shrink-0 text-gold" />
       </div>
-      <div className="mt-3 font-display text-4xl font-semibold leading-none text-pearl">{value}</div>
+      <div className="mt-3 font-display text-4xl font-semibold leading-none text-pearl">
+        {typeof value === 'number' ? <AnimatedCounter value={value} duration={1.2} /> : value}
+      </div>
       {hint && <div className="mt-2 truncate text-xs text-muted-foreground">{hint}</div>}
+      </SpotlightCard>
     </motion.div>
   )
 }

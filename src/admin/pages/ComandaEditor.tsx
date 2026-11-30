@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { AdminPageHeader, Panel } from '@/admin/components/AdminUi'
 import { MoneyInput } from '@/admin/components/MoneyInput'
+import { ComandaLivePreview } from '@/admin/components/ComandaLivePreview'
 import { api } from '@/lib/api'
 import { formatDateShort } from '@/lib/dates'
 import { toApiError } from '@/lib/errors'
@@ -21,6 +22,7 @@ import {
   comandaSubtotal,
   comandaTotal,
   type Appointment,
+  type Comanda,
   type ComandaItem,
   type PaymentMethod,
   type Procedure,
@@ -126,6 +128,28 @@ export default function ComandaEditor() {
   const total = comandaTotal(rows, discount)
   const isCredit = payment === 'Cartão de crédito'
   const cpfInvalid = cpf.trim() !== '' && !isValidCpf(cpf)
+
+  // Comanda "rascunho" montada a partir do formulário → alimenta a prévia ao vivo
+  const [openedAt] = useState(() => new Date().toISOString())
+  const draft = useMemo<Comanda>(
+    () => ({
+      id: id ?? 'nova',
+      number: number ?? 0,
+      appointment_id: linkedAppointment?.id ?? null,
+      patient_name: patientName.trim() || 'Nome do paciente',
+      phone: onlyDigits(phone) || null,
+      cpf: onlyDigits(cpf) || null,
+      items: rows.filter((r) => r.name.trim()).map(({ procedure_id, name, qty, unit_price }) => ({ procedure_id, name, qty, unit_price })),
+      discount: effectiveDiscount,
+      payment_method: payment,
+      installments: isCredit ? installments : 1,
+      notes: notes.trim() || null,
+      total,
+      created_at: openedAt,
+      updated_at: openedAt,
+    }),
+    [id, number, linkedAppointment, patientName, phone, cpf, rows, effectiveDiscount, payment, isCredit, installments, notes, total, openedAt],
+  )
 
   function updateRow(key: string, patch: Partial<Row>) {
     setRows((list) => list.map((r) => (r.key === key ? { ...r, ...patch } : r)))
@@ -410,7 +434,8 @@ export default function ComandaEditor() {
           </Panel>
         </div>
 
-        <aside className="lg:sticky lg:top-8 lg:self-start">
+        {/* Resumo fixo + prévia ao vivo (rola dentro da coluna no desktop) */}
+        <aside className="no-scrollbar grid gap-4 lg:sticky lg:top-8 lg:max-h-[calc(100dvh-4rem)] lg:self-start lg:overflow-y-auto">
           <Panel className="bg-gradient-to-b from-navy-700/70 to-navy-900/90">
             <p className="eyebrow">Resumo</p>
             <dl className="mt-5 grid gap-3 text-[15px]">
@@ -448,6 +473,7 @@ export default function ComandaEditor() {
               <p className="text-center text-xs text-muted-foreground">Salvar e imprimir (ou salvar como PDF).</p>
             </div>
           </Panel>
+          <ComandaLivePreview comanda={draft} />
         </aside>
       </div>
     </div>

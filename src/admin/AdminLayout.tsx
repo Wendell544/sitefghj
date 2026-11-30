@@ -1,10 +1,11 @@
-import { Suspense } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { motion } from 'framer-motion'
-import { CalendarDays, CalendarX, ExternalLink, FlaskConical, LogOut, Receipt, Stethoscope } from 'lucide-react'
+import { CalendarDays, CalendarX, ExternalLink, FlaskConical, LogOut, Receipt, Search, Stethoscope } from 'lucide-react'
 import { Logo } from '@/components/brand/Logo'
 import { PageLoader } from '@/components/layout/PageLoader'
 import { useAuth } from '@/admin/AuthProvider'
+import { CommandPalette } from '@/admin/components/CommandPalette'
 import { useSeo } from '@/hooks/useSeo'
 import { isDemoMode } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -19,7 +20,25 @@ const NAV = [
 export function AdminLayout() {
   const { user, signOut } = useAuth()
   const location = useLocation()
+  const [paletteOpen, setPaletteOpen] = useState(false)
   useSeo({ title: 'Painel administrativo | Dental Clin', description: 'Área restrita da Dental Clin.', noindex: true })
+
+  // Atalhos: ⌘K / Ctrl+K em qualquer lugar; "/" quando não estiver digitando
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      const typing = target?.closest('input, textarea, select, [contenteditable="true"]')
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setPaletteOpen((v) => !v)
+      } else if (e.key === '/' && !typing) {
+        e.preventDefault()
+        setPaletteOpen(true)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   return (
     <div className="min-h-dvh bg-navy-950/40 lg:pl-72">
@@ -30,7 +49,16 @@ export function AdminLayout() {
         </Link>
         <p className="mt-2 px-2 text-[10px] font-bold uppercase tracking-[0.3em] text-gold/70">Painel da clínica</p>
         {isDemoMode && <DemoBadge className="mx-2 mt-5" />}
-        <nav className="mt-8 grid gap-1" aria-label="Painel">
+        <button
+          type="button"
+          onClick={() => setPaletteOpen(true)}
+          className="group mx-1 mt-6 flex items-center gap-3 rounded-xl border border-gold/20 bg-white/[0.03] px-3.5 py-2.5 text-left text-sm text-pearl/55 transition-[border-color,color,scale] duration-500 ease-lux hover:border-gold/50 hover:text-pearl active:scale-[0.98]"
+        >
+          <Search className="size-4 text-gold" />
+          <span className="flex-1">Buscar ou executar…</span>
+          <kbd className="rounded-md border border-gold/25 px-1.5 py-0.5 text-[10px] font-semibold text-pearl/50">Ctrl K</kbd>
+        </button>
+        <nav className="mt-5 grid gap-1" aria-label="Painel">
           {NAV.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
@@ -38,7 +66,7 @@ export function AdminLayout() {
               end={end}
               className={({ isActive }) =>
                 cn(
-                  'relative flex items-center gap-3 rounded-xl px-4 py-3 text-[14.5px] font-semibold transition-colors',
+                  'relative flex items-center gap-3 rounded-xl px-4 py-3 text-[14.5px] font-semibold transition-[color,scale] duration-500 ease-lux active:scale-[0.98]',
                   isActive ? 'text-navy' : 'text-pearl/70 hover:bg-white/[0.04] hover:text-pearl',
                 )
               }
@@ -85,6 +113,14 @@ export function AdminLayout() {
         </Link>
         <div className="flex items-center gap-2">
           {isDemoMode && <DemoBadge compact />}
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            aria-label="Buscar ou executar"
+            className="grid size-10 place-items-center rounded-full border border-gold/25 text-pearl/80 transition-[scale] duration-300 active:scale-[0.94]"
+          >
+            <Search className="size-4" />
+          </button>
           <Link to="/" aria-label="Ver site" className="grid size-10 place-items-center rounded-full border border-gold/25 text-pearl/80">
             <ExternalLink className="size-4" />
           </Link>
@@ -112,6 +148,8 @@ export function AdminLayout() {
         </Suspense>
       </main>
 
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+
       {/* Abas inferiores (celular/tablet) */}
       <nav
         aria-label="Painel"
@@ -124,7 +162,7 @@ export function AdminLayout() {
             end={end}
             className={({ isActive }) =>
               cn(
-                'flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold transition-colors',
+                'flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold transition-[color,scale] duration-300 active:scale-95',
                 isActive ? 'text-gold-light' : 'text-pearl/55',
               )
             }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router'
 import { AnimatePresence, motion } from 'framer-motion'
 import { toast } from 'sonner'
 import { Clock, LoaderCircle, Pencil, Plus, Stethoscope, Trash2 } from 'lucide-react'
@@ -24,7 +25,18 @@ const EMPTY: Draft = { name: '', price: 0, duration_min: 60, active: true }
 export default function Procedures() {
   const [procedures, setProcedures] = useState<Procedure[] | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [draft, setDraft] = useState<Draft | null>(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [draft, setDraft] = useState<Draft | null>(() => (searchParams.get('novo') === '1' ? { ...EMPTY } : null))
+  // Parâmetro chegando com a página já aberta (paleta de comandos): ajusta o estado durante a renderização
+  const [lastParams, setLastParams] = useState(searchParams.toString())
+  if (searchParams.toString() !== lastParams) {
+    setLastParams(searchParams.toString())
+    if (searchParams.get('novo') === '1') setDraft({ ...EMPTY })
+  }
+  // Limpa o parâmetro já usado da URL
+  useEffect(() => {
+    if (searchParams.has('novo')) setSearchParams({}, { replace: true })
+  }, [searchParams, setSearchParams])
   const [saving, setSaving] = useState(false)
 
   const fetchProcedures = useCallback(async () => {

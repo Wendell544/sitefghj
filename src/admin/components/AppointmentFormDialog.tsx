@@ -22,11 +22,13 @@ type Props = {
   procedures: Procedure[]
   /** Quando informado, edita (remarca) o agendamento */
   appointment?: Appointment | null
+  /** Data/horário já escolhidos (ex.: clique num horário livre da linha do tempo) */
+  initial?: { date: string; time: string } | null
   onSaved: () => void
 }
 
 /** Novo agendamento manual (telefone, encaixe) ou edição/remarcação de um existente. */
-export function AppointmentFormDialog({ open, onOpenChange, procedures, appointment, onSaved }: Props) {
+export function AppointmentFormDialog({ open, onOpenChange, procedures, appointment, initial, onSaved }: Props) {
   const editing = Boolean(appointment)
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
@@ -40,17 +42,19 @@ export function AppointmentFormDialog({ open, onOpenChange, procedures, appointm
 
   // Preenche o formulário ao abrir (ajuste de estado durante a renderização, sem efeito)
   const [lastOpenKey, setLastOpenKey] = useState<string | null>(null)
-  const openKey = open ? (appointment?.id ?? 'novo') : null
+  const openKey = open ? (appointment?.id ?? `novo-${initial?.date ?? ''}-${initial?.time ?? ''}`) : null
   if (openKey !== lastOpenKey) {
     setLastOpenKey(openKey)
     if (openKey) {
-      const slots = slotsForDate(appointment?.date ?? todayISO())
+      const startDate = appointment?.date ?? initial?.date ?? todayISO()
+      const startTime = appointment?.time ?? initial?.time ?? ''
+      const slots = slotsForDate(startDate)
       setName(appointment?.patient_name ?? '')
       setPhone(appointment ? formatPhone(appointment.phone) : '')
       setProcedureId(appointment?.procedure_id ?? '')
-      setDate(appointment?.date ?? todayISO())
-      setTimeChoice(appointment ? (slots.includes(appointment.time) ? appointment.time : CUSTOM_TIME) : '')
-      setCustomTime(appointment?.time ?? '')
+      setDate(startDate)
+      setTimeChoice(startTime ? (slots.includes(startTime) ? startTime : CUSTOM_TIME) : '')
+      setCustomTime(startTime)
       setStatus(appointment?.status ?? 'confirmado')
       setNotes(appointment?.notes ?? '')
     }

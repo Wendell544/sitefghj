@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { AnimatePresence, motion } from 'framer-motion'
 import { toast } from 'sonner'
 import {
@@ -7,7 +7,9 @@ import {
   CalendarDays,
   CalendarPlus,
   Clock,
+  GanttChartSquare,
   Hourglass,
+  List,
   Pencil,
   Plus,
   Receipt,
@@ -24,19 +26,34 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { WhatsAppIcon } from '@/components/brand/icons'
 import { AdminPageHeader, EmptyState, StatCard, STATUS_DOT } from '@/admin/components/AdminUi'
+import { AgendaTimeline } from '@/admin/components/AgendaTimeline'
 import { AppointmentFormDialog } from '@/admin/components/AppointmentFormDialog'
-import { ConfirmDelete } from '@/admin/components/ConfirmDelete'
 import { api } from '@/lib/api'
 import { CLINIC } from '@/lib/clinic'
 import { addDays, clinicNow, formatDateLong, formatDateShort } from '@/lib/dates'
 import { toApiError } from '@/lib/errors'
 import { formatPhone, publicProcedureName } from '@/lib/format'
-import { formatSlot } from '@/lib/schedule'
-import { APPOINTMENT_STATUSES, STATUS_LABEL, type Appointment, type AppointmentStatus, type Procedure } from '@/lib/types'
+import { haptic } from '@/lib/motion'
+import { formatSlot, isClosedDay } from '@/lib/schedule'
+import {
+  APPOINTMENT_STATUSES,
+  STATUS_LABEL,
+  type Appointment,
+  type AppointmentStatus,
+  type BlockedSlot,
+  type Procedure,
+} from '@/lib/types'
 import { patientWhatsAppUrl } from '@/lib/whatsapp'
 import { cn } from '@/lib/utils'
 
 type View = 'hoje' | 'semana' | 'todos'
+type Layout = 'lista' | 'linha'
+type DialogState = { open: boolean; appointment: Appointment | null; initial?: { date: string; time: string } | null }
+
+const LAYOUT_KEY = 'dental-clin-agenda-layout'
+const UNDO_MS = 5000
+
+const byDateTime = (a: Appointment, b: Appointment) => (a.date + a.time).localeCompare(b.date + b.time)
 
 function whatsappMessage(a: Appointment) {
   const first = a.patient_name.split(' ')[0]
@@ -47,50 +64,113 @@ function whatsappMessage(a: Appointment) {
   return `Olá, ${first}! Aqui é da ${CLINIC.name} 😊 Passando para confirmar o seu horário de ${publicProcedureName(a.procedure_name)} na ${when}. Podemos confirmar?`
 }
 
+function readLayout(): Layout {
+  try {
+    return localStorage.getItem(LAYOUT_KEY) === 'linha' ? 'linha' : 'lista'
+  } catch {
+    return 'lista'
+  }
+}
+
+/** Relógio da clínica que atualiza sozinho (fuso de Catolé do Rocha). */
+function useClinicClock() {
+  const [now, setNow] = useState(() => clinicNow())
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(clinicNow()), 15000)
+    return () => window.clearInterval(id)
+  }, [])
+  return now
+}
+
 export default function Agenda() {
-  const [view, setView] = useState<View>('hoje')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [layout, setLayout] = useState<Layout>(readLayout)
+  const [view, setView] = useState<View>(() => (searchParams.get('busca') ? 'todos' : 'hoje'))
+  const [search, setSearch] = useState(() => searchParams.get('busca') ?? '')
   const [statusFilter, setStatusFilter] = useState<AppointmentStatus | 'todos'>('todos')
-  const [search, setSearch] = useState('')
   const [appointments, setAppointments] = useState<Appointment[] | null>(null)
+  const [blocks, setBlocks] = useState<BlockedSlot[]>([])
   const [error, setError] = useState<string | null>(null)
   const [procedures, setProcedures] = useState<Procedure[]>([])
-  const [dialog, setDialog] = useState<{ open: boolean; appointment: Appointment | null }>({ open: false, appointment: null })
+  const [dialog, setDialog] = useState<DialogState>(() => ({ open: searchParams.get('novo') === '1', appointment: null }))
   const [refreshing, setRefreshing] = useState(false)
+  const clock = useClinicClock()
+  const today = clock.date
+  // Linha do tempo abre no primeiro dia com atendimento (pula o domingo)
+  const [day, setDay] = useState(() => (isClosedDay(today) ? addDays(today, 1) : today))
+  const pendingDeletes = useRef(new Map<string, { timer: number; appointment: Appointment }>())
 
-  const today = clinicNow().date
+  // Links da paleta de comandos (?busca=… / ?novo=1) com a página já aberta: ajusta o estado na renderização
+  const paramsKey = searchParams.toString()
+  const [lastParamsKey, setLastParamsKey] = useState(paramsKey)
+  if (paramsKey !== lastParamsKey) {
+    setLastParamsKey(paramsKey)
+    const busca = searchParams.get('busca')
+    if (busca) {
+      setSearch(busca)
+      setView('todos')
+      setLayout('lista')
+    }
+    if (searchParams.get('novo') === '1') setDialog({ open: true, appointment: null })
+  }
+  // …e limpa da URL os parâmetros já usados
+  useEffect(() => {
+    if (searchParams.has('busca') || searchParams.has('novo')) setSearchParams({}, { replace: true })
+  }, [searchParams, setSearchParams])
+
+  function changeLayout(next: Layout) {
+    setLayout(next)
+    haptic(8)
+    try {
+      localStorage.setItem(LAYOUT_KEY, next)
+    } catch {
+      /* ignore */
+    }
+  }
+
   const range = useMemo(() => {
+    if (layout === 'linha') return { from: today, to: addDays(today, 13) }
     if (view === 'hoje') return { from: today, to: today }
     if (view === 'semana') return { from: today, to: addDays(today, 6) }
     return undefined
-  }, [view, today])
+  }, [layout, view, today])
 
-  const fetchAppointments = useCallback(async () => {
+  const load = useCallback(async () => {
+    const [list, blockList] = await Promise.all([
+      api.listAppointments(range),
+      layout === 'linha' ? api.listBlockedSlots(today) : Promise.resolve([] as BlockedSlot[]),
+    ])
+    // esconde o que está na janela de "desfazer exclusão"
+    return { list: list.filter((a) => !pendingDeletes.current.has(a.id)), blockList }
+  }, [range, layout, today])
+
+  const refresh = useCallback(async () => {
     try {
-      const list = await api.listAppointments(range)
+      const { list, blockList } = await load()
       setAppointments(list)
+      setBlocks(blockList)
       setError(null)
     } catch (err) {
       setError(toApiError(err).message)
     }
-  }, [range])
+  }, [load])
 
-  // Recarrega ao trocar a aba
+  // Recarrega ao trocar de aba/visualização
   useEffect(() => {
     let active = true
-    api
-      .listAppointments(range)
-      .then((list) => {
+    load()
+      .then(({ list, blockList }) => {
         if (!active) return
         setAppointments(list)
+        setBlocks(blockList)
         setError(null)
       })
       .catch((err) => active && setError(toApiError(err).message))
     return () => {
       active = false
     }
-  }, [range])
+  }, [load])
 
-  // Procedimentos (para o formulário de novo agendamento)
   useEffect(() => {
     api
       .listProcedures()
@@ -98,44 +178,84 @@ export default function Agenda() {
       .catch(() => undefined)
   }, [])
 
-  // Tempo real: novos agendamentos aparecem sozinhos
+  // Tempo real: novos agendamentos chegam sozinhos
   useEffect(() => {
     return api.subscribeAppointments((event) => {
       if (event.type === 'INSERT' && event.record) {
+        haptic([10, 30, 10])
         toast.success('Novo agendamento!', {
           description: `${event.record.patient_name} · ${formatDateShort(event.record.date)} às ${formatSlot(event.record.time)}`,
         })
       }
-      void fetchAppointments()
+      void refresh()
     })
-  }, [fetchAppointments])
+  }, [refresh])
 
-  async function refresh() {
+  // Ao sair da página, conclui as exclusões que ainda estavam na janela de "desfazer"
+  useEffect(() => {
+    const pending = pendingDeletes.current
+    return () => {
+      for (const [id, p] of pending) {
+        window.clearTimeout(p.timer)
+        void api.deleteAppointment(id).catch(() => undefined)
+      }
+      pending.clear()
+    }
+  }, [])
+
+  async function manualRefresh() {
     setRefreshing(true)
-    await fetchAppointments()
+    await refresh()
     setRefreshing(false)
   }
 
-  async function changeStatus(a: Appointment, status: AppointmentStatus) {
-    const previous = appointments
+  async function changeStatus(a: Appointment, status: AppointmentStatus, undoable = true) {
+    const previous = a.status
+    if (previous === status) return
     setAppointments((list) => list?.map((x) => (x.id === a.id ? { ...x, status } : x)) ?? null)
+    haptic(8)
     try {
       await api.updateAppointment(a.id, { status })
-      toast.success(`Status alterado para "${STATUS_LABEL[status]}".`)
+      if (undoable) {
+        toast.success(`${STATUS_LABEL[status]}: ${a.patient_name}`, {
+          action: { label: 'Desfazer', onClick: () => void changeStatus({ ...a, status }, previous, false) },
+        })
+      }
     } catch (err) {
-      setAppointments(previous)
+      setAppointments((list) => list?.map((x) => (x.id === a.id ? { ...x, status: previous } : x)) ?? null)
       toast.error(toApiError(err).message)
     }
   }
 
-  async function remove(a: Appointment) {
-    try {
-      await api.deleteAppointment(a.id)
-      setAppointments((list) => list?.filter((x) => x.id !== a.id) ?? null)
-      toast.success('Agendamento excluído.')
-    } catch (err) {
-      toast.error(toApiError(err).message)
-    }
+  /** Exclusão com "Desfazer": some na hora e só é apagada de verdade após 5 s. */
+  function remove(a: Appointment) {
+    setAppointments((list) => list?.filter((x) => x.id !== a.id) ?? null)
+    haptic(12)
+    const timer = window.setTimeout(async () => {
+      pendingDeletes.current.delete(a.id)
+      try {
+        await api.deleteAppointment(a.id)
+      } catch (err) {
+        toast.error(toApiError(err).message)
+        setAppointments((list) => (list ? [...list, a].sort(byDateTime) : list))
+      }
+    }, UNDO_MS)
+    pendingDeletes.current.set(a.id, { timer, appointment: a })
+    toast('Agendamento excluído', {
+      description: `${a.patient_name} · ${formatDateShort(a.date)} às ${formatSlot(a.time)}`,
+      duration: UNDO_MS,
+      action: {
+        label: 'Desfazer',
+        onClick: () => {
+          const pending = pendingDeletes.current.get(a.id)
+          if (!pending) return
+          window.clearTimeout(pending.timer)
+          pendingDeletes.current.delete(a.id)
+          setAppointments((list) => (list ? [...list, a].sort(byDateTime) : [a]))
+          toast.success('Exclusão desfeita')
+        },
+      },
+    })
   }
 
   const filtered = useMemo(() => {
@@ -152,7 +272,6 @@ export default function Agenda() {
     const map = new Map<string, Appointment[]>()
     for (const a of filtered) map.set(a.date, [...(map.get(a.date) ?? []), a])
     const entries = [...map.entries()]
-    // Em "Todos": próximos primeiro, depois o histórico (mais recente primeiro)
     if (view === 'todos') {
       const upcoming = entries.filter(([d]) => d >= today).sort(([a], [b]) => a.localeCompare(b))
       const past = entries.filter(([d]) => d < today).sort(([a], [b]) => b.localeCompare(a))
@@ -164,28 +283,41 @@ export default function Agenda() {
   const stats = useMemo(() => {
     const list = appointments ?? []
     const active = list.filter((a) => a.status !== 'cancelado')
-    const now = clinicNow()
     const next = active
-      .filter((a) => a.date > now.date || (a.date === now.date && a.time >= now.time))
-      .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0]
+      .filter((a) => a.date > clock.date || (a.date === clock.date && a.time >= clock.time))
+      .sort(byDateTime)[0]
     return {
       total: active.length,
       pending: list.filter((a) => a.status === 'pendente').length,
       confirmed: list.filter((a) => a.status === 'confirmado').length,
       next,
     }
-  }, [appointments])
+  }, [appointments, clock])
 
-  const viewLabel = view === 'hoje' ? 'hoje' : view === 'semana' ? 'nos próximos 7 dias' : 'no total'
+  const viewLabel = layout === 'linha' ? 'em 14 dias' : view === 'hoje' ? 'hoje' : view === 'semana' ? 'nos próximos 7 dias' : 'no total'
+  const greeting = clock.minutes < 12 * 60 ? 'Bom dia' : clock.minutes < 18 * 60 ? 'Boa tarde' : 'Boa noite'
 
   return (
     <div className="grid gap-8">
       <AdminPageHeader
         title="Agenda"
-        description={formatDateLong(today)}
+        description={
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>{greeting}!</span>
+            <span className="text-pearl/40">·</span>
+            <span>{formatDateLong(today)}</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/20 px-2.5 py-0.5 font-semibold tabular-nums text-gold-light">
+              <span className="relative flex size-1.5">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-success/70" />
+                <span className="relative inline-flex size-1.5 rounded-full bg-success" />
+              </span>
+              {clock.time}
+            </span>
+          </span>
+        }
         actions={
           <>
-            <Button variant="outline" size="sm" onClick={refresh} disabled={refreshing}>
+            <Button variant="outline" size="sm" onClick={manualRefresh} disabled={refreshing}>
               <RefreshCw className={cn(refreshing && 'animate-spin')} />
               Atualizar
             </Button>
@@ -210,49 +342,91 @@ export default function Agenda() {
         />
       </div>
 
+      {/* Lista × Linha do tempo */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <Tabs value={view} onValueChange={(v) => setView(v as View)}>
-          <TabsList>
-            <TabsTrigger value="hoje">Hoje</TabsTrigger>
-            <TabsTrigger value="semana">Semana</TabsTrigger>
-            <TabsTrigger value="todos">Todos</TabsTrigger>
-          </TabsList>
-        </Tabs>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <div className="relative sm:w-64">
-            <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-gold/70" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar nome ou telefone"
-              className="h-10 pl-11"
-              aria-label="Buscar paciente"
-            />
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative flex rounded-full border border-gold/20 bg-white/[0.03] p-1" role="radiogroup" aria-label="Visualização da agenda">
+            {(
+              [
+                ['lista', 'Lista', List],
+                ['linha', 'Linha do tempo', GanttChartSquare],
+              ] as const
+            ).map(([value, label, Icon]) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={layout === value}
+                onClick={() => changeLayout(value)}
+                className={cn(
+                  'relative isolate inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-[color,scale] duration-500 ease-lux active:scale-[0.97]',
+                  layout === value ? 'text-navy' : 'text-pearl/70 hover:text-pearl',
+                )}
+              >
+                {layout === value && (
+                  <motion.span layoutId="agenda-layout" className="absolute inset-0 -z-10 rounded-full bg-gold-gradient" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />
+                )}
+                <Icon className="size-4" />
+                {label}
+              </button>
+            ))}
           </div>
-          <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as AppointmentStatus | 'todos')}>
-            <SelectTrigger size="sm" className="h-10 sm:w-48" aria-label="Filtrar por status">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="todos">Todos os status</SelectItem>
-              {APPOINTMENT_STATUSES.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {STATUS_LABEL[s]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {layout === 'lista' && (
+            <Tabs value={view} onValueChange={(v) => setView(v as View)}>
+              <TabsList>
+                <TabsTrigger value="hoje">Hoje</TabsTrigger>
+                <TabsTrigger value="semana">Semana</TabsTrigger>
+                <TabsTrigger value="todos">Todos</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
         </div>
+        {layout === 'lista' && (
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="relative sm:w-64">
+              <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-gold/70" />
+              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar nome ou telefone" className="h-10 pl-11" aria-label="Buscar paciente" />
+            </div>
+            <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as AppointmentStatus | 'todos')}>
+              <SelectTrigger size="sm" className="h-10 sm:w-48" aria-label="Filtrar por status">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Todos os status</SelectItem>
+                {APPOINTMENT_STATUSES.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {STATUS_LABEL[s]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
       </div>
 
       {error ? (
-        <EmptyState icon={RefreshCw} title="Não foi possível carregar a agenda" description={error} action={<Button onClick={refresh}>Tentar novamente</Button>} />
+        <EmptyState icon={RefreshCw} title="Não foi possível carregar a agenda" description={error} action={<Button onClick={manualRefresh}>Tentar novamente</Button>} />
       ) : !appointments ? (
         <div className="grid gap-3">
           {Array.from({ length: 4 }, (_, i) => (
             <Skeleton key={i} className="h-28" />
           ))}
         </div>
+      ) : layout === 'linha' ? (
+        <AgendaTimeline
+          today={today}
+          day={day < today ? today : day}
+          onDayChange={setDay}
+          appointments={appointments}
+          blocks={blocks}
+          onCreate={(date, time) => {
+            haptic(8)
+            setDialog({ open: true, appointment: null, initial: { date, time } })
+          }}
+          onOpen={(a) => setDialog({ open: true, appointment: a })}
+          onStatus={(a, s) => void changeStatus(a, s)}
+          whatsappMessage={whatsappMessage}
+        />
       ) : groups.length === 0 ? (
         <EmptyState
           icon={CalendarPlus}
@@ -285,9 +459,9 @@ export default function Agenda() {
                       layout
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, x: -20 }}
+                      exit={{ opacity: 0, x: -24, transition: { duration: 0.25 } }}
                       className={cn(
-                        'border-gold-gradient grid gap-4 rounded-2xl bg-navy-800/60 p-4 sm:grid-cols-[88px_1fr_auto] sm:items-center sm:p-5',
+                        'border-gold-gradient lift grid gap-4 rounded-2xl bg-navy-800/60 p-4 sm:grid-cols-[88px_1fr_auto] sm:items-center sm:p-5',
                         a.status === 'cancelado' && 'opacity-60',
                       )}
                     >
@@ -337,25 +511,19 @@ export default function Agenda() {
                             <Receipt />
                           </Link>
                         </Button>
-                        <Button
-                          size="icon-sm"
-                          variant="outline"
-                          aria-label="Editar agendamento"
-                          title="Editar / remarcar"
-                          onClick={() => setDialog({ open: true, appointment: a })}
-                        >
+                        <Button size="icon-sm" variant="outline" aria-label="Editar agendamento" title="Editar / remarcar" onClick={() => setDialog({ open: true, appointment: a })}>
                           <Pencil />
                         </Button>
-                        <ConfirmDelete
-                          title="Excluir agendamento?"
-                          description={`O agendamento de ${a.patient_name} em ${formatDateShort(a.date)} às ${formatSlot(a.time)} será removido definitivamente. Para apenas liberar o horário, prefira o status "Cancelado".`}
-                          onConfirm={() => void remove(a)}
-                          trigger={
-                            <Button size="icon-sm" variant="ghost" aria-label="Excluir agendamento" title="Excluir" className="text-pearl/50 hover:text-destructive">
-                              <Trash2 />
-                            </Button>
-                          }
-                        />
+                        <Button
+                          size="icon-sm"
+                          variant="ghost"
+                          aria-label="Excluir agendamento"
+                          title="Excluir (pode desfazer)"
+                          className="text-pearl/50 hover:text-destructive"
+                          onClick={() => remove(a)}
+                        >
+                          <Trash2 />
+                        </Button>
                       </div>
                     </motion.li>
                   ))}
@@ -369,9 +537,10 @@ export default function Agenda() {
       <AppointmentFormDialog
         open={dialog.open}
         appointment={dialog.appointment}
+        initial={dialog.initial}
         procedures={procedures}
         onOpenChange={(open) => setDialog((d) => ({ ...d, open }))}
-        onSaved={() => void fetchAppointments()}
+        onSaved={() => void refresh()}
       />
     </div>
   )
