@@ -5,43 +5,61 @@ Site de luxo + agendamento online + painel administrativo da **Dental Clin**, cl
 
 ![Página inicial](docs/home.jpg)
 
-| Agendamento (celular) | Painel — agenda | Comanda impressa |
+![Simulador de sorriso](docs/simulador.jpg)
+
+| Agendamento (celular) | Painel — linha do tempo | Comanda impressa |
 | --- | --- | --- |
 | ![Agendamento](docs/agendamento.jpg) | ![Painel](docs/painel.jpg) | ![Comanda](docs/comanda.jpg) |
 
 ## O que tem no projeto
 
-**Site (público)**
+**Site (público) — feito para a pessoa interagir**
 
-- **Início** — hero com sorriso em destaque, números animados, tratamentos, antes/depois arrastável,
-  experiência da clínica, cirurgia ortognática, depoimentos em carrossel e chamada final.
-- **Tratamentos** — 8 cards interativos (inclinação 3D + brilho) com detalhes, benefícios,
+- **Apresentação de abertura** (celular e PC): o dente dourado se desenha, a marca surge, três frases
+  em sequência e uma "cortina" abre revelando o site. Toca uma vez por visita na página inicial e
+  pode ser pulada (botão, toque ou Esc/Enter).
+- **Início** — hero com palavra que troca sozinha e **dente que dá para arrastar/girar** (solta
+  brilhos dourados ao toque), inclinação 3D com parallax, auroras e holofote que segue o cursor;
+  números animados; **explorador de tratamentos** em abas que avançam sozinhas (com barra de
+  progresso, pausa ao passar o mouse, deslizar no celular); **simulador de sorriso** (marque o que
+  incomoda → veja o "antes" → "com tratamento" → ajuste a cor → tratamentos indicados com atalho
+  para agendar); antes/depois arrastável; **experiência em formato de apresentação** guiada pela
+  rolagem; cirurgia ortognática e chamada final com botões magnéticos.
+- **Tratamentos** — 8 cards com inclinação 3D + holofote, detalhes em janela animada, benefícios,
   indicações, botão de agendar e dúvidas frequentes.
 - **Resultados** — galeria antes/depois com divisor arrastável (mouse, toque e teclado) e filtros.
 - **Sobre** — Dr. Klefeson, missão/visão/valores e estrutura da clínica.
-- **Contato** — WhatsApp, Instagram, Threads, horários com “aberto agora”, mensagem rápida que abre
-  pronta no WhatsApp e mapa com rota.
+- **Contato** — WhatsApp, Instagram, Threads, "copiar número" e "ligar agora", horários com
+  "aberto agora", mensagem rápida que abre pronta no WhatsApp e mapa com rota.
 - **Agendamento** — tratamento → data (domingo fechado, dias lotados/bloqueados desativados) →
-  horário (08h–18h sem 12h; sábado até 11h; só horários livres) → dados → confirmação, com resumo
-  no WhatsApp e arquivo de agenda (.ics).
+  horário (08h–18h sem 12h; sábado até 11h; só horários livres) → dados → confirmação com
+  explosão de brilhos, resumo no WhatsApp e arquivo de agenda (.ics).
+- **Micro-interações em tudo**: botões com elevação e clique físico (`scale(0.97)`), curva
+  `cubic-bezier(0.16, 1, 0.3, 1)`, cards com holofote e borda iluminada que seguem o mouse/dedo,
+  menu com pílula deslizante, cursor dourado com rótulos ("Arraste", "Ver"), toasts animados,
+  vibração curta no celular (Android) e barra de progresso de leitura.
+- **Desempenho e acessibilidade**: animações só com `transform`/`opacity` (60 fps), entrada ao
+  rolar com um único `IntersectionObserver`, páginas carregadas sob demanda e tudo respeita
+  "reduzir movimento" do sistema. Sem depoimentos inventados.
 - Identidade de luxo: azul-marinho `#0B0F1A`, dourado champanhe `#C9A86A`, branco perolado
-  `#F5F1E8`, Cormorant Garamond + Manrope, dentes e brilhos dourados flutuando, parallax,
-  contadores, entrada suave ao rolar, botão de WhatsApp pulsando e cursor dourado no desktop.
-  100% responsivo (prioridade celular) e respeita “reduzir movimento”.
+  `#F5F1E8`, Cormorant Garamond + Manrope. 100% responsivo (prioridade celular).
 
 **Painel administrativo (`/admin`)**
 
 - Login com Supabase Auth (e-mail/senha). Só entra quem tem papel `admin` na tabela `user_roles`.
-- **Agenda**: hoje / semana / todos, busca, filtro de status, mudar status (pendente, confirmado,
-  concluído, cancelado), editar/remarcar, excluir, WhatsApp do paciente com mensagem pronta, gerar
-  comanda, lançar encaixes — e novos agendamentos aparecem sozinhos (tempo real).
+- **Paleta de comandos** (`Ctrl+K` / `⌘K` ou `/`): busque pacientes, crie agendamentos e comandas,
+  vá para qualquer página — tudo pelo teclado.
+- **Agenda** em **Lista** (hoje / semana / todos, busca, filtro de status) ou **Linha do tempo**
+  (faixa de 14 dias, horários do dia, bloqueios, marcador "Agora" e **clique no horário livre para
+  agendar**). Mudar status, editar/remarcar, excluir com **Desfazer**, WhatsApp do paciente com
+  mensagem pronta, gerar comanda, encaixes — e novos agendamentos aparecem sozinhos (tempo real).
 - **Bloqueios**: dia inteiro ou horário específico (somem do agendamento na hora).
-- **Procedimentos**: cadastro com nome, valor, duração e “disponível no site”.
-- **Comandas**: do zero ou a partir de um agendamento; itens, desconto, Pix/dinheiro/débito/crédito
-  parcelado, observações e total. Impressão em **A4** e **térmica 80 mm** (ou “Salvar como PDF”),
-  com logo, dados da clínica, nº sequencial, paciente (nome, telefone, CPF), tabela de procedimentos,
-  desconto, total em destaque, pagamento, QR Code do WhatsApp, assinaturas e rodapé
-  “Obrigado por confiar seu sorriso a nós”.
+- **Procedimentos**: cadastro com nome, valor, duração e "disponível no site".
+- **Comandas**: do zero ou a partir de um agendamento, com **prévia ao vivo** (A4/80 mm) enquanto
+  digita; itens, desconto, Pix/dinheiro/débito/crédito parcelado, observações e total. Impressão
+  em **A4** e **térmica 80 mm** (ou "Salvar como PDF"), com logo, dados da clínica, nº sequencial,
+  paciente (nome, telefone, CPF), tabela de procedimentos, desconto, total em destaque, pagamento,
+  QR Code do WhatsApp, assinaturas e rodapé "Obrigado por confiar seu sorriso a nós".
 
 ## Stack
 
@@ -155,7 +173,6 @@ A cada `git push` o site é publicado de novo automaticamente.
 | **Fotos** (hero, Dr. Klefeson, clínica, antes/depois) | [`src/assets/photos/`](src/assets/photos/LEIA-ME.md) — basta colocar os arquivos com o nome indicado |
 | Textos dos tratamentos | [`src/data/treatments.ts`](src/data/treatments.ts) |
 | Casos de antes/depois | [`src/data/results.ts`](src/data/results.ts) |
-| Depoimentos | [`src/data/testimonials.ts`](src/data/testimonials.ts) |
 | Perguntas frequentes | [`src/data/faq.ts`](src/data/faq.ts) |
 | Título/descrição de cada página (SEO) | [`src/seo/routes.ts`](src/seo/routes.ts) |
 | Regras de horário | [`src/lib/schedule.ts`](src/lib/schedule.ts) **e** a função `clinic_slots` no SQL |
@@ -193,8 +210,6 @@ são marcadas como “Ilustração”).
       publicidade odontológica) e, se quiser, endereço completo e CNPJ.
 - [ ] Fotos reais em `src/assets/photos/` — **antes/depois somente com autorização por escrito do
       paciente** (Resolução CFO 196/2019 e LGPD).
-- [ ] Depoimentos reais em `src/data/testimonials.ts` e `TESTIMONIALS_ARE_SAMPLES = false`
-      (enquanto for `true`, o site avisa que os depoimentos são ilustrativos).
 - [ ] Repositório do GitHub como **privado** (Settings → General → Danger Zone → Change visibility) —
       só se publicar pela Vercel/Netlify (o GitHub Pages gratuito exige repositório público).
 - [ ] Fazer um agendamento de teste pelo celular e conferir no painel.
@@ -204,8 +219,8 @@ são marcadas como “Ilustração”).
 ```
 src/
   admin/            painel (/admin): login, agenda, bloqueios, procedimentos, comandas, impressão
-  components/       layout, efeitos (parallax, flutuantes, cursor…), UI (shadcn), agendamento
-  data/             conteúdo: tratamentos, resultados, depoimentos, FAQ
+  components/       layout, efeitos (reveal, holofote, magnético, parallax, cursor…), abertura, UI (shadcn), agendamento
+  data/             conteúdo: tratamentos, resultados, FAQ
   lib/              clínica, agenda/horários, datas, Supabase, API, modo demonstração, formatação
   pages/            páginas do site
   seo/              títulos e descrições por página
