@@ -7,7 +7,7 @@
  *  - gera sitemap.xml e robots.txt (bloqueando /admin).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import type { Plugin, ResolvedConfig } from 'vite'
 import { CLINIC } from '../src/lib/clinic.ts'
 import { SEO_KEYWORDS, SEO_ROUTES, SITE_NAME, type SeoEntry } from '../src/seo/routes.ts'
@@ -124,7 +124,7 @@ export function seoPlugin(siteUrl: string): Plugin {
     },
     closeBundle() {
       if (config.command !== 'build') return
-      const outDir = join(config.root, config.build.outDir)
+      const outDir = resolve(config.root, config.build.outDir) // aceita caminho relativo ou absoluto
       const base = readFileSync(join(outDir, 'index.html'), 'utf8')
       const pattern = new RegExp(`${START}[\\s\\S]*?${END}`)
 
