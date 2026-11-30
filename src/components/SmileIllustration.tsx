@@ -167,14 +167,16 @@ export function SmileIllustration({ scenario, state, className, label }: SmileIl
         <clipPath id={`mouth-${uid}`}>
           <path d={opening} />
         </clipPath>
-        <filter id={`soft-${uid}`} x="-20%" y="-20%" width="140%" height="140%">
-          <feGaussianBlur stdDeviation="6" />
-        </filter>
+        {/* brilho suave em gradiente (sem filtro de desfoque: repintar fica barato ao arrastar) */}
+        <radialGradient id={`halo-${uid}`} cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="#c9a86a" stopOpacity="0.16" />
+          <stop offset="1" stopColor="#c9a86a" stopOpacity="0" />
+        </radialGradient>
       </defs>
 
       <rect width="480" height="300" fill={`url(#bg-${uid})`} />
       {state === 'after' && (
-        <ellipse cx="240" cy="160" rx="190" ry="90" fill="#c9a86a" opacity="0.09" filter={`url(#soft-${uid})`} />
+        <ellipse cx="240" cy="160" rx="200" ry="100" fill={`url(#halo-${uid})`} />
       )}
 
       {/* Boca */}
@@ -211,7 +213,7 @@ export function SmileIllustration({ scenario, state, className, label }: SmileIl
           )
         })}
         {/* sombra interna nos cantos */}
-        <path d={opening} fill="none" stroke="#1a0a0f" strokeWidth="14" opacity="0.55" filter={`url(#soft-${uid})`} />
+        <path d={opening} fill="none" stroke="#1a0a0f" strokeWidth="10" opacity="0.35" />
       </g>
 
       {/* Lábios */}
