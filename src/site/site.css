@@ -565,6 +565,63 @@
     will-change: transform;
   }
 
+  /* ---------------- Tratamentos: trilho 3D ----------------
+     Sem animação (ou "reduzir movimento") é uma lista simples; com JS vira o trilho horizontal. */
+  .treat-rail__track {
+    display: grid;
+    gap: 1.5rem;
+  }
+  .treat-rail__progress {
+    display: none;
+  }
+  .treat-rail.is-rail {
+    overflow: hidden;
+    /* "clip" não cria rolagem interna: focar um botão fora da tela não desalinha o trilho */
+    overflow: clip;
+    padding-block: 1.5rem;
+  }
+  .treat-rail.is-rail .treat-rail__track {
+    display: flex;
+    align-items: stretch;
+    width: max-content;
+    gap: clamp(1rem, 2.4vw, 2.25rem);
+    /* deslizar na vertical rola a página; na horizontal, arrasta o trilho */
+    touch-action: pan-y;
+  }
+  .treat-rail.is-dragging {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .treat-rail.is-rail .treat-rail__card {
+    flex: none;
+    width: min(72vw, 62rem);
+  }
+  @media (max-width: 1023px) {
+    .treat-rail.is-rail .treat-rail__card {
+      width: 80vw;
+    }
+  }
+  @media (max-width: 639px) {
+    .treat-rail.is-rail .treat-rail__card {
+      width: 84vw;
+    }
+  }
+  .treat-rail.is-rail .treat-rail__progress {
+    display: block;
+    position: relative;
+    height: 1px;
+    max-width: 22rem;
+    margin: 2.25rem auto 0;
+    background: rgb(245 241 232 / 0.14);
+  }
+  .treat-rail__progress > span {
+    position: absolute;
+    inset: 0;
+    background: var(--gold);
+    transform-origin: left center;
+    transform: scaleX(0);
+  }
+
   /* ---------------- Acordeão (perguntas) ---------------- */
   .acc-panel {
     display: grid;

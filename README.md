@@ -31,15 +31,16 @@ Site de luxo + agendamento online + painel administrativo da **Dental Clin**, cl
   (no celular, a inclinação do aparelho e o toque); arrastar gira com inércia, tocar faz um brilho
   atravessá-lo. Ao descer, **a cena muda a cada seção**: o dente gira e **se desfaz em partículas
   brilhantes** (cada partícula sai exatamente de onde o cristal se dissolve, com borda dourada) →
-  explosão → poeira que sobe atrás dos tratamentos → **uma arcada de 14 dentes de partículas que
+  explosão → poeira que corre de lado junto com o trilho dos tratamentos → **uma arcada de 14 dentes de partículas que
   se alinha conforme a transformação avança** → anéis em órbita na "Jornada" → poeira calma → e,
   **no fim de toda página, as partículas voltam e o dente se remonta** sobre o letreiro
   "Dental Clin". O mouse (ou o dedo) abre caminho entre as partículas e uma luz suave segue o
   cursor — e o cristal refrata essa luz. Páginas internas abrem com uma nebulosa no canto.
 - **Início** em formato de apresentação: título gigante que surge letra por letra, letreiro que
   acelera e **curva em "sorriso"** com a velocidade da rolagem, números que contam ao aparecer,
-  manifesto que "acende" palavra por palavra, **tratamentos em cartões
-  empilhados**, **transformação do sorriso fixa na tela** (manchas somem, dentes alinham, espaços
+  manifesto que "acende" palavra por palavra, **tratamentos num trilho 3D** (a seção
+  fica parada e os cartões deslizam de lado — o da vez no centro, os vizinhos dobrados em
+  profundidade; arrastar com o mouse ou o dedo também avança), **transformação do sorriso fixa na tela** (manchas somem, dentes alinham, espaços
   fecham, brilho final — etapas clicáveis), antes/depois arrastável, **a jornada do paciente em
   órbita** (Escuta → Desenho → Prévia → Arte → Retorno, que volta ao começo), apresentação do
   Dr. Klefeson e perguntas frequentes.

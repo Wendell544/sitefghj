@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { gsap, useGSAP, prefersReducedMotion } from '@/site/motion/gsap'
+import { useSmoothScroll } from '@/site/motion/SmoothScroll'
 import { Reveal, SplitReveal } from '@/site/motion/reveal'
 import { SiteLink } from '@/site/motion/PageTransition'
 import { Button } from '@/site/ui/Button'
@@ -10,29 +11,183 @@ const FEATURED = ['lentes-de-contato-dental', 'facetas-em-resina', 'clareamento-
 const ITEMS = FEATURED.map((slug) => TREATMENTS.find((t) => t.slug === slug)!).filter(Boolean)
 
 /**
- * Tratamentos em cartões empilhados: cada cartão "gruda" no topo (sticky) e,
- * quando o próximo sobe por cima, o anterior encolhe e escurece (scrub — só transform/opacity).
+ * Tratamentos num trilho 3D: ao descer, a seção fica parada e os cartões deslizam de lado.
+ * O cartão da vez fica no centro, de frente e aceso; os vizinhos ficam girados em
+ * profundidade (como páginas esperando a vez) e a arte de cada um corre em parallax.
+ * Só transform/opacity. Sem animação ("reduzir movimento"), vira uma lista simples.
  */
 export function TreatmentStack() {
   const ref = useRef<HTMLElement>(null)
+  const scroll = useSmoothScroll()
 
   useGSAP(
     () => {
       if (prefersReducedMotion()) return
-      const cards = gsap.utils.toArray<HTMLElement>('[data-card]')
-      cards.forEach((card, i) => {
-        const next = cards[i + 1]
-        if (!next) return
-        const scrollTrigger = { trigger: next, start: 'top bottom', end: 'top 20%', scrub: true }
-        gsap.to(card.querySelector('[data-card-inner]'), { scale: 0.9, yPercent: -2, ease: 'none', scrollTrigger })
-        gsap.to(card.querySelector('[data-card-shade]'), { opacity: 0.65, ease: 'none', scrollTrigger })
+      const rail = ref.current!.querySelector<HTMLElement>('[data-rail]')!
+      const track = rail.querySelector<HTMLElement>('[data-rail-track]')!
+      const bar = rail.querySelector<HTMLElement>('[data-rail-bar]')!
+      const cards = gsap.utils.toArray<HTMLElement>('[data-card]', rail)
+      const n = cards.length
+      rail.classList.add('is-rail')
+
+      const shades = cards.map((c) => c.querySelector<HTMLElement>('[data-card-shade]')!)
+      const arts = cards.map((c) => c.querySelector<HTMLElement>('[data-card-art]')!)
+      const set = {
+        rot: cards.map((c) => gsap.quickSetter(c, 'rotationY', 'deg')),
+        scale: cards.map((c) => gsap.quickSetter(c, 'scale')),
+        z: cards.map((c) => gsap.quickSetter(c, 'z', 'px')),
+        shade: shades.map((s) => gsap.quickSetter(s, 'opacity')),
+        art: arts.map((a) => gsap.quickSetter(a, 'x', 'px')),
+      }
+      const origin: number[] = cards.map(() => 0)
+      gsap.set(cards, { transformPerspective: 1400 })
+
+      // Medidas em cache (só no início e quando o layout muda)
+      let offs: number[] = []
+      let widths: number[] = []
+      let trackLeft = 0
+      let viewW = 1
+      let step = 1
+      let x0 = 0
+      let x1 = 0
+      const measure = () => {
+        viewW = window.innerWidth
+        trackLeft = track.getBoundingClientRect().left - Number(gsap.getProperty(track, 'x'))
+        offs = cards.map((c) => c.offsetLeft)
+        widths = cards.map((c) => c.offsetWidth)
+        step = n > 1 ? offs[1] - offs[0] : 1
+        // começa com o 1º cartão no centro da tela e termina com o último
+        x0 = viewW / 2 - (trackLeft + offs[0] + widths[0] / 2)
+        x1 = viewW / 2 - (trackLeft + offs[n - 1] + widths[n - 1] / 2)
+      }
+
+      // Cada cartão se posiciona pela distância até o centro (em "cartões"): 0 = o da vez
+      const update = () => {
+        const x = Number(gsap.getProperty(track, 'x'))
+        const artShift = viewW < 1024 ? 26 : 54
+        for (let i = 0; i < n; i++) {
+          const d = (trackLeft + offs[i] + widths[i] / 2 + x - viewW / 2) / step
+          const a = Math.max(-1.6, Math.min(1.6, d))
+          const near = Math.min(1, Math.abs(a))
+          // gira pela borda de dentro: quem vem espera à direita, quem sai dobra para a esquerda
+          const side = a < 0 ? -1 : 1
+          if (side !== origin[i]) {
+            origin[i] = side
+            cards[i].style.transformOrigin = side < 0 ? '100% 50%' : '0% 50%'
+          }
+          set.rot[i](a * 24)
+          set.scale[i](1 - near * 0.1)
+          set.z[i](-Math.abs(a) * 90)
+          set.shade[i](near * 0.62)
+          set.art[i](-a * artShift)
+        }
+      }
+
+      measure()
+      gsap.set(track, { x: x0 })
+      update()
+
+      const tween = gsap.fromTo(
+        track,
+        { x: () => x0 },
+        {
+          x: () => x1,
+          ease: 'none',
+          onUpdate: update,
+          scrollTrigger: {
+            trigger: rail,
+            start: 'center center',
+            end: () => `+=${Math.max(1, Math.round((x0 - x1) * 0.9))}`,
+            pin: true,
+            scrub: 0.6,
+            anticipatePin: 1,
+            invalidateOnRefresh: true,
+            onRefreshInit: measure,
+            onUpdate: (self) => {
+              bar.style.transform = `scaleX(${self.progress})`
+            },
+          },
+        },
+      )
+
+      // Entrada: os cartões sobem girando em 3D quando o trilho aparece
+      gsap.from(cards, {
+        yPercent: 18,
+        rotationX: -14,
+        opacity: 0,
+        duration: 1.3,
+        stagger: 0.09,
+        ease: 'expo.out',
+        scrollTrigger: { trigger: rail, start: 'top 82%', once: true },
       })
+
+      // Teclado: focar um botão de um cartão fora da tela rola até ele
+      const onFocus = (e: FocusEvent) => {
+        const i = cards.findIndex((c) => c.contains(e.target as Node))
+        const st = tween.scrollTrigger
+        if (i < 0 || !st) return
+        rail.scrollLeft = 0
+        scroll.scrollTo(st.start + (st.end - st.start) * (n > 1 ? i / (n - 1) : 0), { immediate: true })
+      }
+
+      // Arrastar para o lado (mouse ou dedo) também avança o trilho — converte em rolagem da página
+      let drag: { id: number; x: number; y: number; from: number; on: boolean } | null = null
+      let dragged = false
+      const onDown = (e: PointerEvent) => {
+        if ((e.pointerType === 'mouse' && e.button !== 0) || (e.target as Element).closest('a, button')) return
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, from: scroll.getY() ?? window.scrollY, on: false }
+      }
+      const onMove = (e: PointerEvent) => {
+        const st = tween.scrollTrigger
+        if (!drag || e.pointerId !== drag.id || !st) return
+        const dx = e.clientX - drag.x
+        if (!drag.on) {
+          if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(e.clientY - drag.y)) return
+          drag.on = true
+          dragged = true
+          track.setPointerCapture(e.pointerId)
+          rail.classList.add('is-dragging')
+        }
+        const ratio = (st.end - st.start) / Math.max(1, x0 - x1)
+        scroll.scrollTo(Math.max(st.start, Math.min(st.end, drag.from - dx * ratio)), { immediate: true })
+      }
+      const onUp = () => {
+        if (drag?.on) rail.classList.remove('is-dragging')
+        drag = null
+      }
+      // depois de arrastar, o clique que sobra não abre link
+      const onClick = (e: MouseEvent) => {
+        if (!dragged) return
+        dragged = false
+        e.preventDefault()
+        e.stopPropagation()
+      }
+      const onPointerDownCapture = () => {
+        dragged = false
+      }
+      track.addEventListener('focusin', onFocus)
+      track.addEventListener('pointerdown', onPointerDownCapture, true)
+      track.addEventListener('pointerdown', onDown)
+      track.addEventListener('pointermove', onMove)
+      track.addEventListener('pointerup', onUp)
+      track.addEventListener('pointercancel', onUp)
+      track.addEventListener('click', onClick, true)
+      return () => {
+        track.removeEventListener('focusin', onFocus)
+        track.removeEventListener('pointerdown', onPointerDownCapture, true)
+        track.removeEventListener('pointerdown', onDown)
+        track.removeEventListener('pointermove', onMove)
+        track.removeEventListener('pointerup', onUp)
+        track.removeEventListener('pointercancel', onUp)
+        track.removeEventListener('click', onClick, true)
+        rail.classList.remove('is-rail', 'is-dragging')
+      }
     },
-    { scope: ref },
+    { scope: ref, dependencies: [scroll] },
   )
 
   return (
-    <section ref={ref} data-scene="field" className="relative bg-navy-900 pb-24 pt-28 text-pearl sm:pb-36 sm:pt-40" aria-labelledby="tratamentos-titulo">
+    <section ref={ref} data-scene="rail" className="relative bg-navy-900 pb-24 pt-28 text-pearl sm:pb-36 sm:pt-40" aria-labelledby="tratamentos-titulo">
       <div className="site-container">
         <div className="grid gap-8 lg:grid-cols-[1.4fr_1fr] lg:items-end">
           <div>
@@ -53,50 +208,57 @@ export function TreatmentStack() {
             </SiteLink>
           </Reveal>
         </div>
+      </div>
 
-        <div className="mt-16 sm:mt-24">
-          {ITEMS.map((t, i) => (
-            <div key={t.slug} data-card className="sticky pb-6 sm:pb-10" style={{ top: `calc(5.5rem + ${i * 0.9}rem)` }}>
-              <article
-                data-card-inner
-                data-tilt="3"
-                className="relative grid origin-top overflow-hidden rounded-[1.75rem] border border-pearl/10 bg-navy-800 sm:rounded-[2.25rem] lg:min-h-[min(72svh,40rem)] lg:grid-cols-[1.1fr_0.9fr]"
-              >
-                <div className="relative z-10 flex flex-col p-7 sm:p-12 lg:p-14">
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="label-caps text-gold">
-                      {String(i + 1).padStart(2, '0')} <span className="text-pearl/35">/ {String(ITEMS.length).padStart(2, '0')}</span>
-                    </span>
-                    <t.icon className="size-5 text-gold/80 max-lg:hidden" strokeWidth={1.5} aria-hidden />
+      <div data-rail className="treat-rail mt-16 sm:mt-24">
+        <div className="site-container">
+          <div data-rail-track className="treat-rail__track">
+            {ITEMS.map((t, i) => (
+              <div key={t.slug} data-card className="treat-rail__card">
+                <article
+                  data-card-inner
+                  data-tilt="3"
+                  className="relative grid h-full overflow-hidden rounded-[1.75rem] border border-pearl/10 bg-navy-800 sm:rounded-[2.25rem] lg:min-h-[min(72svh,40rem)] lg:grid-cols-[1.1fr_0.9fr]"
+                >
+                  <div className="relative z-10 flex flex-col p-7 sm:p-12 lg:p-14">
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="label-caps text-gold">
+                        {String(i + 1).padStart(2, '0')} <span className="text-pearl/35">/ {String(ITEMS.length).padStart(2, '0')}</span>
+                      </span>
+                      <t.icon className="size-5 text-gold/80 max-lg:hidden" strokeWidth={1.5} aria-hidden />
+                    </div>
+                    <h3 className="display-m mt-6 sm:mt-12">{t.name}</h3>
+                    <p className="mt-4 max-w-lg text-[0.95rem] text-pearl/65 sm:mt-5 sm:text-lg">{t.short}</p>
+                    <ul className="mt-7 hidden gap-2.5 text-sm text-pearl/80 sm:grid sm:grid-cols-2 sm:gap-x-6">
+                      {t.benefits.slice(0, 4).map((b) => (
+                        <li key={b} className="flex gap-3">
+                          <span aria-hidden className="mt-[0.6em] h-px w-4 shrink-0 bg-gold" />
+                          {b}
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="mt-7 flex flex-wrap gap-3 sm:mt-9 lg:mt-auto lg:pt-10">
+                      <Button to={`/agendamento?tratamento=${t.slug}`} magnetic>
+                        Agendar
+                      </Button>
+                      <Button to={`/tratamentos#${t.slug}`} variant="outline" magnetic>
+                        Saiba mais
+                      </Button>
+                    </div>
                   </div>
-                  <h3 className="display-m mt-6 sm:mt-12">{t.name}</h3>
-                  <p className="mt-4 max-w-lg text-[0.95rem] text-pearl/65 sm:mt-5 sm:text-lg">{t.short}</p>
-                  <ul className="mt-7 hidden gap-2.5 text-sm text-pearl/80 sm:grid sm:grid-cols-2 sm:gap-x-6">
-                    {t.benefits.slice(0, 4).map((b) => (
-                      <li key={b} className="flex gap-3">
-                        <span aria-hidden className="mt-[0.6em] h-px w-4 shrink-0 bg-gold" />
-                        {b}
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="mt-7 flex flex-wrap gap-3 sm:mt-9 lg:mt-auto lg:pt-10">
-                    <Button to={`/agendamento?tratamento=${t.slug}`} magnetic>
-                      Agendar
-                    </Button>
-                    <Button to={`/tratamentos#${t.slug}`} variant="outline" magnetic>
-                      Saiba mais
-                    </Button>
+                  <div className="grid place-items-center border-pearl/10 max-lg:absolute max-lg:right-3 max-lg:top-2 max-lg:size-[4.6rem] sm:max-lg:right-6 sm:max-lg:top-4 sm:max-lg:size-28 lg:relative lg:border-l lg:bg-navy-900/60 lg:p-8">
+                    <div data-card-art className="grid w-full place-items-center">
+                      <TreatmentArt slug={t.slug} className="lg:max-w-[22rem]" />
+                    </div>
                   </div>
-                </div>
-                <div className="grid place-items-center border-pearl/10 max-lg:absolute max-lg:right-3 max-lg:top-2 max-lg:size-[4.6rem] sm:max-lg:right-6 sm:max-lg:top-4 sm:max-lg:size-28 lg:relative lg:border-l lg:bg-navy-900/60 lg:p-8">
-                  <div data-parallax="0.12" className="grid w-full place-items-center">
-                    <TreatmentArt slug={t.slug} className="lg:max-w-[22rem]" />
-                  </div>
-                </div>
-                <div data-card-shade aria-hidden className="pointer-events-none absolute inset-0 z-20 bg-navy-950 opacity-0" />
-              </article>
-            </div>
-          ))}
+                  <div data-card-shade aria-hidden className="pointer-events-none absolute inset-0 z-20 bg-navy-950 opacity-0" />
+                </article>
+              </div>
+            ))}
+          </div>
+          <div aria-hidden className="treat-rail__progress">
+            <span data-rail-bar />
+          </div>
         </div>
       </div>
     </section>

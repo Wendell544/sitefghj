@@ -155,6 +155,7 @@ uniform float uSize;
 uniform float uPR;
 uniform float uOpacity;
 uniform float uDensity;
+uniform float uFlow;
 attribute vec3 aBurst;
 attribute vec3 aArch;
 attribute vec3 aArchBefore;
@@ -187,8 +188,10 @@ void main() {
 
   float fy = fract(aField.y + t * (0.01 + 0.018 * aRand.z));
   float fk = (9.0 - aField.z) / 9.0;
-  vec3 pF = vec3(aField.x * uView.x * fk * 1.06, (fy * 2.0 - 1.0) * uView.y * fk * 1.1, aField.z);
-  float fieldFade = smoothstep(0.0, 0.14, fy) * smoothstep(1.0, 0.86, fy);
+  // correnteza lateral ligada à rolagem (trilho dos tratamentos): perto corre mais que longe
+  float fx = fract(aField.x * 0.5 + 0.5 - uFlow * (1.45 - 0.55 * fk));
+  vec3 pF = vec3((fx * 2.0 - 1.0) * uView.x * fk * 1.06, (fy * 2.0 - 1.0) * uView.y * fk * 1.1, aField.z);
+  float fieldFade = smoothstep(0.0, 0.14, fy) * smoothstep(1.0, 0.86, fy) * smoothstep(0.0, 0.06, fx) * smoothstep(1.0, 0.94, fx);
   // densidade: cada capítulo mostra só uma parte das partículas (some/aparece suave na transição)
   float dens = 1.0 - smoothstep(uDensity - 0.06, uDensity, aRand.y);
 
@@ -271,6 +274,8 @@ type Pose = {
   opacity: number
   size: number
   density: number
+  /** correnteza lateral da poeira (só no trilho dos tratamentos) */
+  flow: number
   /** centro das formas e do dente "livre" (0–1 da tela, y para baixo) */
   at: UV
   /** escala das formas (× menor metade da tela) */
@@ -318,6 +323,7 @@ const blankPose = (): Pose => ({
   opacity: 1,
   size: 1,
   density: 1,
+  flow: 0,
   at: AT.center,
   scale: 1,
   base: [...NAVY_900],
@@ -370,6 +376,16 @@ const POSES: Record<string, (o: Pose, p: number, wide: boolean) => void> = {
     setW(o, 0, 0, 0, 1, 0)
     o.opacity = 0.85
     o.density = wide ? 0.75 : 0.45
+    o.glow = 0.55
+    o.ice = 0.7
+    o.focus = AT.corner
+  },
+  // Tratamentos (trilho 3D): a poeira corre de lado junto com os cartões
+  rail(o, p, wide) {
+    setW(o, 0, 0, 0, 1, 0)
+    o.flow = p * 1.4
+    o.opacity = 0.8
+    o.density = wide ? 0.6 : 0.38
     o.glow = 0.55
     o.ice = 0.7
     o.focus = AT.corner
@@ -455,6 +471,7 @@ function resetPose(o: Pose) {
   o.opacity = b.opacity
   o.size = b.size
   o.density = b.density
+  o.flow = b.flow
   o.at = b.at
   o.scale = b.scale
   setBase(o, b.base)
@@ -674,6 +691,7 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
     uPR: { value: dpr },
     uOpacity: { value: 1 },
     uDensity: { value: 1 },
+    uFlow: { value: 0 },
   }
   const points = new Points(
     pointsGeometry,
@@ -1076,6 +1094,7 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
     pu.uOpacity.value = lerp(A.opacity, B.opacity, mixT) * (appearT < 0 ? 0 : smooth(appearT * 5))
     pu.uSize.value = (touch ? 34 : 31) * lerp(A.size, B.size, mixT)
     pu.uDensity.value = lerp(A.density, B.density, mixT)
+    pu.uFlow.value = lerp(A.flow, B.flow, mixT)
     toothUniforms.uShine.value = shine
 
     // --- fundo: cor da seção, brilho dourado no foco, luz gelo e a lanterna do cursor
