@@ -1,20 +1,14 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
-import { ArrowUpRight, AtSign, CalendarDays, Clock, MapPin, Navigation, Phone, Send } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { InstagramIcon, WhatsAppIcon } from '@/components/brand/icons'
-import { PageHero } from '@/components/layout/PageHero'
-import { GoldItalic } from '@/components/layout/SectionHeading'
-import { Reveal, StaggerGroup, StaggerItem } from '@/components/effects/Reveal'
-import { SpotlightCard } from '@/components/effects/Spotlight'
-import { CopyButton } from '@/components/CopyButton'
+import { ArrowUpRight, MapPin, Phone } from 'lucide-react'
+import { Reveal, SplitReveal } from '@/site/motion/reveal'
+import { PageIntro } from '@/site/ui/PageIntro'
+import { Button } from '@/site/ui/Button'
+import { CopyButton } from '@/site/ui/CopyButton'
+import { WhatsAppIcon, InstagramIcon } from '@/components/brand/icons'
 import { TREATMENTS } from '@/data/treatments'
 import { useSeo } from '@/hooks/useSeo'
 import { CLINIC, MAP_DIRECTIONS_URL, MAP_EMBED_URL } from '@/lib/clinic'
+import { clinicNow, weekday } from '@/lib/dates'
 import { getOpenStatus } from '@/lib/hours'
 import { clinicWhatsAppUrl } from '@/lib/whatsapp'
 import { cn } from '@/lib/utils'
@@ -22,234 +16,217 @@ import { cn } from '@/lib/utils'
 export default function Contact() {
   useSeo('/contato')
   const status = useMemo(() => getOpenStatus(), [])
+  const today = useMemo(() => weekday(clinicNow().date), [])
+
+  return (
+    <div data-page="/contato">
+      <PageIntro
+        label="Contato"
+        title={
+          <>
+            Vamos <em className="text-gold">conversar?</em>
+          </>
+        }
+        description="Tire dúvidas, peça orientações ou agende sua avaliação. Respondemos pelo WhatsApp em horário comercial."
+      />
+
+      <section className="bg-navy-900 pb-24 text-pearl sm:pb-36" aria-label="Canais de atendimento">
+        <div className="site-container">
+          <Reveal stagger={0.08} y={40} className="grid gap-4 lg:grid-cols-3">
+            <article className="contact-card flex flex-col rounded-[1.75rem] p-7 sm:p-10 lg:col-span-2">
+              <p className="label-caps flex items-center gap-3 text-gold">
+                <WhatsAppIcon className="size-4" /> WhatsApp
+              </p>
+              <a
+                href={clinicWhatsAppUrl()}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-6 font-display text-[clamp(2.6rem,7vw,6rem)] leading-none tracking-[-0.02em] transition-colors hover:text-gold-light"
+              >
+                {CLINIC.whatsappDisplay}
+              </a>
+              <p className="mt-4 text-pearl/60">Agendamentos, dúvidas e orientações — o jeito mais rápido de falar com a gente.</p>
+              <div className="mt-8 flex flex-wrap items-center gap-3 lg:mt-auto lg:pt-10">
+                <Button href={clinicWhatsAppUrl()} icon={<WhatsAppIcon className="size-4" />} magnetic>
+                  Conversar agora
+                </Button>
+                <CopyButton value={CLINIC.whatsappDisplay} label="Copiar número" />
+                <a
+                  href={CLINIC.phoneHref}
+                  className="inline-flex items-center gap-2 rounded-full bg-pearl/[0.06] px-4 py-2.5 text-sm font-semibold transition-[background-color,scale] duration-300 hover:bg-pearl/10 active:scale-95"
+                >
+                  <Phone className="size-4" />
+                  Ligar
+                </a>
+              </div>
+            </article>
+
+            <article className="contact-card flex flex-col rounded-[1.75rem] p-7 sm:p-10">
+              <p className="label-caps flex items-center justify-between gap-3 text-gold">
+                Horários
+                <span className={cn('inline-flex items-center gap-2 rounded-full px-3 py-1 text-[0.58rem]', status.open ? 'bg-success/15 text-success' : 'bg-pearl/[0.06] text-pearl/60')}>
+                  <span className={cn('size-1.5 rounded-full', status.open ? 'bg-success' : 'bg-pearl/40')} />
+                  {status.open ? 'Aberto agora' : 'Fechado agora'}
+                </span>
+              </p>
+              <ul className="mt-6 grid gap-1">
+                {CLINIC.hours.map((h) => {
+                  const isToday = (h.days as readonly number[]).includes(today)
+                  return (
+                    <li key={h.label} className={cn('flex items-center justify-between gap-4 rounded-xl px-3 py-3', isToday && 'bg-pearl/[0.05]')}>
+                      <span className={isToday ? 'font-semibold text-pearl' : 'text-pearl/70'}>
+                        {h.label}
+                        {isToday && <span className="label-caps ml-2 text-[0.55rem] text-gold">hoje</span>}
+                      </span>
+                      <span className={isToday ? 'text-pearl' : 'text-pearl/55'}>{h.value}</span>
+                    </li>
+                  )
+                })}
+              </ul>
+              <p className="mt-auto pt-6 text-sm text-pearl/50">{status.label}</p>
+            </article>
+
+            <article className="contact-card flex flex-col rounded-[1.75rem] p-7 sm:p-10">
+              <p className="label-caps flex items-center gap-3 text-gold">
+                <InstagramIcon className="size-4" /> Instagram
+              </p>
+              <a
+                href={CLINIC.instagramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-6 font-display text-[clamp(2rem,3.4vw,3rem)] leading-none transition-colors hover:text-gold-light"
+              >
+                @{CLINIC.instagramHandle}
+              </a>
+              <p className="mt-4 text-pearl/60">Mais de {CLINIC.stats.cases} transformações publicadas. Acompanhe os casos de perto.</p>
+              <a href={CLINIC.instagramUrl} target="_blank" rel="noopener noreferrer" className="link-u mt-auto inline-flex items-center gap-2 pt-8 font-semibold text-gold-light">
+                Ver no Instagram <ArrowUpRight className="size-4" />
+              </a>
+            </article>
+
+            <article className="contact-card flex flex-col rounded-[1.75rem] p-7 sm:p-10 lg:col-span-2">
+              <p className="label-caps flex items-center gap-3 text-gold">
+                <MapPin className="size-4" /> Onde estamos
+              </p>
+              <p className="mt-6 font-display text-[clamp(2rem,3.6vw,3.2rem)] leading-tight">{CLINIC.address || CLINIC.cityState}</p>
+              {CLINIC.address && <p className="mt-2 text-pearl/60">{CLINIC.cityState}</p>}
+              <div className="mt-8 flex flex-wrap gap-3 lg:mt-auto lg:pt-10">
+                <Button href={MAP_DIRECTIONS_URL} variant="outline">
+                  Como chegar
+                </Button>
+              </div>
+            </article>
+          </Reveal>
+        </div>
+      </section>
+
+      <MessageForm />
+      <MapBlock />
+    </div>
+  )
+}
+
+/** Formulário rápido: monta a mensagem e abre o WhatsApp (nenhum dado fica salvo no site). */
+function MessageForm() {
   const [name, setName] = useState('')
   const [topic, setTopic] = useState('')
   const [message, setMessage] = useState('')
 
-  function onSubmit(e: FormEvent) {
+  const onSubmit = (e: FormEvent) => {
     e.preventDefault()
-    const lines = [
-      `Olá, Dental Clin! Meu nome é ${name.trim() || '—'}.`,
-      topic ? `Tenho interesse em: ${topic}.` : '',
-      message.trim(),
-    ].filter(Boolean)
-    window.open(clinicWhatsAppUrl(lines.join('\n')), '_blank', 'noopener,noreferrer')
+    const text = [
+      `Olá, ${CLINIC.name}! Meu nome é ${name.trim() || '(não informado)'}.`,
+      topic ? `Tenho interesse em: ${topic}.` : null,
+      message.trim() || null,
+    ]
+      .filter(Boolean)
+      .join('\n')
+    window.open(clinicWhatsAppUrl(text), '_blank', 'noopener,noreferrer')
   }
 
-  const channels = [
-    {
-      icon: <WhatsAppIcon className="size-6" />,
-      label: 'WhatsApp',
-      value: CLINIC.whatsappDisplay,
-      href: clinicWhatsAppUrl(),
-      cta: 'Iniciar conversa',
-      primary: true,
-    },
-    {
-      icon: <InstagramIcon className="size-6" />,
-      label: 'Instagram',
-      value: `@${CLINIC.instagramHandle}`,
-      href: CLINIC.instagramUrl,
-      cta: 'Seguir',
-    },
-    {
-      icon: <AtSign className="size-6" />,
-      label: 'Threads',
-      value: `@${CLINIC.instagramHandle}`,
-      href: CLINIC.threadsUrl,
-      cta: 'Acompanhar',
-    },
-  ]
+  const field = 'w-full rounded-2xl bg-navy-900/[0.05] px-5 py-4 text-navy-900 outline-none ring-1 ring-navy-900/10 transition-[box-shadow,background-color] placeholder:text-navy-900/40 focus:bg-white focus:ring-2 focus:ring-[var(--gold-ink)]'
 
   return (
-    <>
-      <PageHero
-        eyebrow="Contato"
-        title={
-          <>
-            Vamos conversar sobre o seu <GoldItalic>sorriso</GoldItalic>?
-          </>
-        }
-        description="Tire dúvidas, peça informações ou agende sua avaliação. Nossa equipe responde com atenção e carinho."
-      />
-
-      <section className="relative pb-20 pt-4">
-        <div className="container-lux grid gap-6 lg:grid-cols-[1fr_1.05fr]">
-          <div className="grid gap-5">
-            <StaggerGroup className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3" stagger={0.08}>
-              {channels.map((c) => (
-                <StaggerItem key={c.label}>
-                  <a
-                    href={c.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={cn(
-                      'border-gold-gradient lift group block h-full overflow-hidden rounded-[1.5rem] transition-[translate,box-shadow,scale,background-color] duration-700 ease-lux active:scale-[0.98]',
-                      c.primary
-                        ? 'bg-gradient-to-br from-gold/25 via-navy-700/60 to-navy-800/70'
-                        : 'bg-navy-800/50 hover:bg-navy-700/50',
-                    )}
-                  >
-                    <SpotlightCard className="flex h-full flex-col rounded-[1.5rem] p-6">
-                    <span
-                      className={cn(
-                        'grid size-12 place-items-center rounded-xl',
-                        c.primary ? 'bg-gold-gradient text-navy' : 'border border-gold/30 text-gold-light',
-                      )}
-                    >
-                      {c.icon}
-                    </span>
-                    <span className="mt-5 text-xs font-bold uppercase tracking-[0.22em] text-gold">{c.label}</span>
-                    <span className="mt-1 break-all font-display text-2xl font-semibold text-pearl">{c.value}</span>
-                    <span className="mt-auto inline-flex items-center gap-1.5 pt-5 text-sm font-semibold text-gold-light">
-                      {c.cta}
-                      <ArrowUpRight className="size-4 transition-transform duration-500 ease-lux group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-                    </span>
-                    </SpotlightCard>
-                  </a>
-                </StaggerItem>
-              ))}
-            </StaggerGroup>
-
-            <Reveal className="border-gold-gradient rounded-[1.5rem] bg-navy-800/50 p-6 sm:p-8">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="flex items-center gap-3 font-display text-3xl font-semibold text-pearl">
-                  <Clock className="size-6 text-gold" strokeWidth={1.6} />
-                  Horários
-                </h2>
-                <span
-                  className={cn(
-                    'inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold',
-                    status.open ? 'border-success/40 bg-success/10 text-success' : 'border-pearl/15 text-muted-foreground',
-                  )}
-                >
-                  <span className={cn('size-2 rounded-full', status.open ? 'animate-pulse bg-success' : 'bg-pearl/40')} />
-                  {status.label}
-                </span>
-              </div>
-              <ul className="mt-6 grid gap-1">
-                {CLINIC.hours.map((h) => (
-                  <li key={h.label} className="flex items-center justify-between border-b border-gold/10 py-3 last:border-0">
-                    <span className="text-pearl/80">{h.label}</span>
-                    <span className={cn('font-semibold', h.open ? 'text-pearl' : 'text-muted-foreground')}>{h.value}</span>
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-6 flex items-start gap-3 rounded-xl border border-gold/15 bg-white/[0.02] p-4">
-                <MapPin className="mt-0.5 size-5 shrink-0 text-gold" />
-                <p className="text-sm leading-relaxed text-pearl/80">
-                  {CLINIC.address && <span className="block text-pearl">{CLINIC.address}</span>}
-                  {CLINIC.cityState}
-                </p>
-              </div>
-              {/* Ações rápidas */}
-              <div className="mt-4 grid grid-cols-2 gap-2">
-                <CopyButton text={CLINIC.whatsappDisplay} label="Copiar número" successMessage="Número copiado!" className="w-full" />
-                <Button asChild size="sm" variant="ghost" className="w-full text-gold-light">
-                  <a href={CLINIC.phoneHref}>
-                    <Phone />
-                    Ligar agora
-                  </a>
-                </Button>
-              </div>
-            </Reveal>
-          </div>
-
-          <Reveal delay={0.1} className="border-gold-gradient rounded-[1.5rem] bg-gradient-to-b from-navy-700/50 to-navy-900/70 p-6 sm:p-10">
-            <p className="eyebrow">Mensagem rápida</p>
-            <h2 className="mt-3 font-display text-4xl font-semibold leading-tight text-pearl">
-              Fale com a gente pelo <span className="text-gold-gradient italic">WhatsApp</span>
-            </h2>
-            <p className="mt-3 text-[15px] text-muted-foreground">
-              Preencha abaixo e sua mensagem abrirá pronta no WhatsApp da clínica.
-            </p>
-            <form onSubmit={onSubmit} className="mt-8 grid gap-5">
-              <div className="grid gap-2">
-                <Label htmlFor="contact-name">Seu nome</Label>
-                <Input
-                  id="contact-name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Como podemos te chamar?"
-                  autoComplete="name"
-                  required
-                  maxLength={80}
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="contact-topic">Tratamento de interesse</Label>
-                <Select value={topic} onValueChange={setTopic}>
-                  <SelectTrigger id="contact-topic">
-                    <SelectValue placeholder="Selecione (opcional)" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {TREATMENTS.map((t) => (
-                      <SelectItem key={t.slug} value={t.name}>
-                        {t.name}
-                      </SelectItem>
-                    ))}
-                    <SelectItem value="Outro assunto">Outro assunto</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="contact-message">Mensagem</Label>
-                <Textarea
-                  id="contact-message"
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Escreva sua dúvida ou o melhor horário para você…"
-                  rows={5}
-                  maxLength={800}
-                />
-              </div>
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <Button type="submit" size="lg" className="sm:flex-1">
-                  <Send />
-                  Enviar no WhatsApp
-                </Button>
-                <Button asChild size="lg" variant="outline">
-                  <Link to="/agendamento">
-                    <CalendarDays />
-                    Agendar online
-                  </Link>
-                </Button>
-              </div>
-            </form>
+    <section className="bg-pearl py-24 text-navy-900 sm:py-36" aria-labelledby="mensagem-titulo">
+      <div className="site-container grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
+        <div>
+          <Reveal y={16} className="flex items-center gap-4">
+            <span aria-hidden className="h-px w-10 bg-[var(--gold-ink)]" />
+            <span className="label-caps text-[var(--gold-ink)]">Mensagem rápida</span>
+          </Reveal>
+          <SplitReveal id="mensagem-titulo" className="display-l mt-7">
+            Conte o que você <em className="text-[var(--gold-ink)]">procura.</em>
+          </SplitReveal>
+          <Reveal y={20} className="mt-6 max-w-md text-navy-900/65">
+            <p>Escreva sua dúvida e toque em enviar: a mensagem abre pronta no WhatsApp da clínica. Nenhum dado fica salvo no site.</p>
           </Reveal>
         </div>
-      </section>
-
-      <section className="relative pb-24 sm:pb-32">
-        <div className="container-lux">
-          <Reveal className="border-gold-gradient relative flex flex-col overflow-hidden rounded-[2rem] bg-navy-800">
-            <iframe
-              title={`Mapa — ${CLINIC.name}, ${CLINIC.cityState}`}
-              src={MAP_EMBED_URL}
-              className="h-[320px] w-full border-0 [filter:grayscale(1)_invert(0.92)_contrast(0.9)_sepia(0.25)_hue-rotate(180deg)] sm:h-[460px]"
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-              // O Google Maps precisa de scripts + same-origin (é outra origem; não acessa o site).
-              // oxlint-disable-next-line react/iframe-missing-sandbox
-              sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-              allowFullScreen
-            />
-            <div className="flex flex-col gap-4 border-t border-gold/15 p-6 sm:glass sm:absolute sm:bottom-6 sm:left-6 sm:max-w-sm sm:rounded-2xl sm:border sm:border-gold/20 sm:p-5">
-              <div>
-                <p className="eyebrow">Onde estamos</p>
-                <p className="mt-2 font-display text-2xl font-semibold text-pearl">{CLINIC.fullName}</p>
-                <p className="text-sm text-muted-foreground">{CLINIC.address || CLINIC.cityState}</p>
-              </div>
-              <Button asChild size="sm" className="w-fit">
-                <a href={MAP_DIRECTIONS_URL} target="_blank" rel="noopener noreferrer">
-                  <Navigation />
-                  Como chegar
-                </a>
+        <Reveal y={40}>
+          <form onSubmit={onSubmit} className="grid gap-5">
+            <label className="grid gap-2">
+              <span className="text-sm font-semibold">Seu nome</span>
+              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Como podemos te chamar?" autoComplete="name" maxLength={80} className={field} />
+            </label>
+            <label className="grid gap-2">
+              <span className="text-sm font-semibold">Tratamento de interesse</span>
+              <select value={topic} onChange={(e) => setTopic(e.target.value)} className={cn(field, 'appearance-none')}>
+                <option value="">Selecione (opcional)</option>
+                {TREATMENTS.map((t) => (
+                  <option key={t.slug} value={t.name}>
+                    {t.name}
+                  </option>
+                ))}
+                <option value="Avaliação">Avaliação</option>
+              </select>
+            </label>
+            <label className="grid gap-2">
+              <span className="text-sm font-semibold">Mensagem</span>
+              <textarea
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                rows={5}
+                maxLength={600}
+                placeholder="Escreva sua dúvida ou o melhor horário para você…"
+                className={cn(field, 'resize-none')}
+              />
+            </label>
+            <div className="pt-2">
+              <Button type="submit" variant="dark" size="lg" icon={<WhatsAppIcon className="size-4" />}>
+                Enviar pelo WhatsApp
               </Button>
             </div>
-          </Reveal>
+          </form>
+        </Reveal>
+      </div>
+    </section>
+  )
+}
+
+/** Mapa só carrega quando a pessoa pede: a página fica leve e nada é enviado ao Google antes disso. */
+function MapBlock() {
+  const [show, setShow] = useState(false)
+  return (
+    <section className="bg-navy-900 py-24 text-pearl sm:py-28" aria-label="Mapa">
+      <div className="site-container">
+        <div className="relative aspect-[4/5] overflow-hidden rounded-[2rem] bg-navy-800 sm:aspect-[16/7]">
+          {show ? (
+            // oxlint-disable-next-line react/iframe-missing-sandbox
+            <iframe title={`Mapa — ${CLINIC.name}, ${CLINIC.cityState}`} src={MAP_EMBED_URL} className="absolute inset-0 h-full w-full border-0" loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
+          ) : (
+            <div className="map-placeholder absolute inset-0 flex flex-col items-center justify-center gap-6 p-8 text-center">
+              <MapPin className="size-10 text-gold" strokeWidth={1.4} />
+              <p className="font-display text-[clamp(2rem,4vw,3.4rem)] leading-tight">{CLINIC.address || CLINIC.cityState}</p>
+              <div className="flex flex-wrap justify-center gap-3">
+                <Button onClick={() => setShow(true)}>Ver mapa</Button>
+                <Button href={MAP_DIRECTIONS_URL} variant="outline">
+                  Como chegar
+                </Button>
+              </div>
+              <p className="max-w-sm text-xs text-pearl/45">O mapa do Google só é carregado quando você toca em “Ver mapa”.</p>
+            </div>
+          )}
         </div>
-      </section>
-    </>
+      </div>
+    </section>
   )
 }
