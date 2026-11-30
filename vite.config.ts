@@ -1,7 +1,9 @@
+import { copyFileSync, mkdirSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { resolveSiteUrl, seoPlugin } from './build/seo-plugin.ts'
 
 /** "/sitefghj" → "/sitefghj/" (GitHub Pages publica o site dentro de /nome-do-repositorio/) */
@@ -11,12 +13,31 @@ function normalizeBase(value?: string) {
   return `/${v.replace(/^\/+|\/+$/g, '')}/`
 }
 
+/** Publica a demonstração independente da Órbita em /orbita/ (HTML + CSS + JS, sem build) */
+function orbitaDemo(): Plugin {
+  let root = process.cwd()
+  let outDir = 'dist'
+  return {
+    name: 'orbita-demo',
+    apply: 'build',
+    configResolved(config) {
+      root = config.root
+      outDir = resolve(config.root, config.build.outDir)
+    },
+    closeBundle() {
+      const target = join(outDir, 'orbita')
+      mkdirSync(target, { recursive: true })
+      for (const file of ['index.html', 'orbita.css', 'orbita.js']) copyFileSync(join(root, 'orbita', file), join(target, file))
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   return {
     base: normalizeBase(env.VITE_BASE_PATH),
-    plugins: [react(), tailwindcss(), seoPlugin(resolveSiteUrl(env))],
+    plugins: [react(), tailwindcss(), seoPlugin(resolveSiteUrl(env)), orbitaDemo()],
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),

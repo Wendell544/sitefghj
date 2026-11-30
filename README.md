@@ -7,6 +7,8 @@ Site de luxo + agendamento online + painel administrativo da **Dental Clin**, cl
 
 ![Transformação do sorriso guiada pela rolagem (antes → depois)](docs/transformacao.jpg)
 
+![A jornada do paciente em órbita — a rolagem acende cada estágio](docs/orbita.jpg)
+
 | Agendamento (celular) | Painel — linha do tempo | Comanda impressa |
 | --- | --- | --- |
 | ![Agendamento](docs/agendamento.jpg) | ![Painel](docs/painel.jpg) | ![Comanda](docs/comanda.jpg) |
@@ -26,8 +28,9 @@ Site de luxo + agendamento online + painel administrativo da **Dental Clin**, cl
 - **Início** em formato de apresentação: título gigante que sobe linha a linha, letreiro que acelera
   com a velocidade da rolagem, manifesto que "acende" palavra por palavra, **tratamentos em cartões
   empilhados**, **transformação do sorriso fixa na tela** (manchas somem, dentes alinham, espaços
-  fecham, brilho final — etapas clicáveis), antes/depois arrastável, jornada que acende etapa por
-  etapa, apresentação do Dr. Klefeson e perguntas frequentes.
+  fecham, brilho final — etapas clicáveis), antes/depois arrastável, **a jornada do paciente em
+  órbita** (Escuta → Desenho → Prévia → Arte → Retorno, que volta ao começo), apresentação do
+  Dr. Klefeson e perguntas frequentes.
 - **Tratamentos** — lista grande e interativa: no computador, uma prévia com a arte do tratamento
   segue o mouse; cada item abre com descrição, benefícios, indicação e botão de agendar
   (links `#tratamento` abrem o item certo). Faixa da parceria com o Hospital Geral da Paraíba.
@@ -49,6 +52,12 @@ Site de luxo + agendamento online + painel administrativo da **Dental Clin**, cl
   páginas carregadas sob demanda e tudo respeita "reduzir movimento". Sem depoimentos inventados.
 - Identidade de luxo: azul-marinho `#0B0F1A`, dourado champanhe `#C9A86A`, branco perolado
   `#F5F1E8`, Cormorant Garamond + Manrope. 100% responsivo (prioridade celular).
+
+**Componente Órbita (independente)** — a seção da jornada também existe como peça avulsa em
+[`orbita/`](orbita/LEIA-ME.md): SVG, rolagem e luz, **zero dependências e 5,9 KB** de CSS + JS, que
+roda em qualquer site (HTML puro ou framework). Trocar as cinco palavras e a palavra gigante basta
+para servir a qualquer marca, onboarding ou funil. Demonstração publicada em `/orbita/` (ex.:
+`https://wendell544.github.io/sitefghj/orbita/`).
 
 **Painel administrativo (`/admin`)**
 
@@ -239,6 +248,7 @@ são marcadas como “Ilustração”).
 ## Estrutura
 
 ```
+orbita/             componente Órbita independente (HTML + CSS + JS puros) — veja orbita/LEIA-ME.md
 src/
   admin/            painel (/admin): login, agenda, bloqueios, procedimentos, comandas, impressão
   site/             site público

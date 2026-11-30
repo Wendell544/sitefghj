@@ -5,7 +5,7 @@ import { Manifesto } from '@/site/home/Manifesto'
 import { TreatmentStack } from '@/site/home/TreatmentStack'
 import { SmileStory } from '@/site/home/SmileStory'
 import { ResultsShowcase } from '@/site/home/ResultsShowcase'
-import { Journey } from '@/site/home/Journey'
+import { Orbit } from '@/site/home/Orbit'
 import { Doctor } from '@/site/home/Doctor'
 import { Faq } from '@/site/home/Faq'
 
@@ -20,7 +20,7 @@ export default function Home() {
       <TreatmentStack />
       <SmileStory />
       <ResultsShowcase />
-      <Journey />
+      <Orbit />
       <Doctor />
       <Faq />
     </div>
