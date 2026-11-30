@@ -6,6 +6,7 @@ import { PageHero } from '@/components/layout/PageHero'
 import { GoldItalic } from '@/components/layout/SectionHeading'
 import { Reveal } from '@/components/effects/Reveal'
 import { ResultCompare } from '@/components/ResultCompare'
+import { SpotlightCard } from '@/components/effects/Spotlight'
 import { FinalCta } from '@/components/home/FinalCta'
 import { RESULT_CASES, RESULT_CATEGORIES, type ResultCategory } from '@/data/results'
 import { useSeo } from '@/hooks/useSeo'
@@ -80,8 +81,9 @@ export default function Results() {
                   animate={{ opacity: 1, scale: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.96 }}
                   transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-                  className="border-gold-gradient group rounded-[1.75rem] bg-navy-800/50 p-2.5"
+                  className="border-gold-gradient group rounded-[1.75rem] bg-navy-800/50"
                 >
+                  <SpotlightCard className="rounded-[1.75rem] p-2.5">
                   <ResultCompare item={item} hint={false} className="[&>div]:rounded-[1.35rem]" />
                   <div className="px-4 pb-4 pt-5">
                     <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-gold">
@@ -90,6 +92,7 @@ export default function Results() {
                     <h2 className="mt-2 font-display text-2xl font-semibold text-pearl">{item.title}</h2>
                     <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{item.description}</p>
                   </div>
+                  </SpotlightCard>
                 </motion.article>
               ))}
             </AnimatePresence>

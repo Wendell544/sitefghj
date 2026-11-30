@@ -4,6 +4,7 @@ import { CalendarPlus, Info, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { WhatsAppIcon } from '@/components/brand/icons'
 import { GoldDust } from '@/components/effects/FloatingElements'
+import { SparkleBurst } from '@/components/effects/SparkleBurst'
 import { CLINIC } from '@/lib/clinic'
 import { formatDateLong } from '@/lib/dates'
 import { formatPhone, publicProcedureName } from '@/lib/format'
@@ -64,6 +65,7 @@ export function BookingSuccess({ summary, demo, onReset }: { summary: BookingSum
           animate={{ scale: [0.4, 1.35, 1], opacity: [0, 0.6, 0.35] }}
           transition={{ duration: 1.1 }}
         />
+        <SparkleBurst burstKey={1} count={22} radius={150} />
         <svg viewBox="0 0 52 52" className="relative size-20">
           <defs>
             <linearGradient id="check-gold" x1="0" y1="0" x2="1" y2="1">

@@ -89,7 +89,7 @@ export function BeforeAfterSlider({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
-      data-cursor="hover"
+      data-cursor-label="Arraste"
       className={cn(
         'group relative aspect-[4/3] cursor-ew-resize touch-pan-y select-none overflow-hidden rounded-2xl bg-navy-800',
         className,

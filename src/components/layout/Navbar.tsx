@@ -158,7 +158,7 @@ export function Navbar() {
                     onClick={close}
                     className={({ isActive }) =>
                       cn(
-                        'flex items-baseline justify-between py-4 font-display text-[2.4rem] font-medium leading-none transition-colors',
+                        'flex items-baseline justify-between py-4 font-display text-[2.4rem] font-medium leading-none transition-[color,scale] duration-500 ease-lux active:scale-[0.98]',
                         isActive ? 'text-gold-gradient italic' : 'text-pearl',
                       )
                     }

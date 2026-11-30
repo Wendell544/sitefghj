@@ -38,6 +38,7 @@ import { bookingRange, formatSlot, freeSlots, isClosedDay } from '@/lib/schedule
 import type { Procedure } from '@/lib/types'
 import { clinicWhatsAppUrl } from '@/lib/whatsapp'
 import { cn } from '@/lib/utils'
+import { haptic } from '@/lib/motion'
 
 const STEPS = ['Tratamento', 'Data', 'Horário', 'Seus dados', 'Confirmação']
 const NOTES_MAX = 500
@@ -177,11 +178,13 @@ export default function Booking() {
   }
 
   function selectProcedure(id: string) {
+    haptic(8)
     setProcedureId(id)
     window.setTimeout(() => goTo(1), 180)
   }
 
   function selectDate(day: string) {
+    haptic(8)
     setDate(day)
     setTime(null)
     setNotice(null)
@@ -191,6 +194,7 @@ export default function Booking() {
   }
 
   function selectTime(slot: string) {
+    haptic(10)
     setTime(slot)
     setNotice(null)
     window.setTimeout(() => goTo(3), 180)
@@ -226,6 +230,7 @@ export default function Booking() {
       setSummary({ procedureName: procedure.name, durationMin: procedure.duration_min, date, time, name, phone, notes })
       setUnavailable(new Set())
       loadedMonths.current.clear()
+      haptic([12, 40, 18])
       toast.success('Agendamento solicitado com sucesso!')
       cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     } catch (error) {
@@ -326,7 +331,7 @@ export default function Booking() {
                                     aria-checked={selected}
                                     onClick={() => selectProcedure(p.id)}
                                     className={cn(
-                                      'group flex items-center gap-4 rounded-2xl border p-4 text-left transition-all duration-300',
+                                      'group flex items-center gap-4 rounded-2xl border p-4 text-left transition-[border-color,background-color,box-shadow,translate,scale] duration-500 ease-lux hover:-translate-y-0.5 active:scale-[0.98]',
                                       selected
                                         ? 'border-gold bg-gold/[0.12] shadow-[0_0_0_1px_rgb(201_168_106/0.6),0_18px_40px_-24px_rgb(201_168_106/0.8)]'
                                         : 'border-gold/15 bg-white/[0.02] hover:border-gold/50 hover:bg-white/[0.04]',
@@ -463,7 +468,7 @@ export default function Booking() {
                                             animate={{ opacity: 1, y: 0 }}
                                             transition={{ delay: i * 0.04 }}
                                             className={cn(
-                                              'h-14 rounded-full border text-base font-bold tracking-wide transition-all duration-300',
+                                              'h-14 rounded-full border text-base font-bold tracking-wide transition-[border-color,background-color,color,box-shadow,scale] duration-500 ease-lux active:scale-[0.94]',
                                               selected
                                                 ? 'border-transparent bg-gold-gradient text-navy shadow-[0_10px_26px_-10px_rgb(201_168_106/0.9)]'
                                                 : 'border-gold/25 bg-white/[0.02] text-pearl hover:border-gold hover:bg-gold/10 hover:text-gold-light',

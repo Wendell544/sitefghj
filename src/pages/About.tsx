@@ -8,6 +8,7 @@ import { PageHero } from '@/components/layout/PageHero'
 import { Eyebrow, GoldItalic, SectionHeading } from '@/components/layout/SectionHeading'
 import { Reveal, StaggerGroup, StaggerItem } from '@/components/effects/Reveal'
 import { TiltCard } from '@/components/effects/TiltCard'
+import { SpotlightCard } from '@/components/effects/Spotlight'
 import { Photo } from '@/components/Photo'
 import { FinalCta } from '@/components/home/FinalCta'
 import { useParallax } from '@/hooks/useParallax'
@@ -138,13 +139,13 @@ export default function About() {
             {PILLARS.map(({ icon: Icon, title, text }) => (
               <StaggerItem key={title} className="h-full">
                 <TiltCard className="h-full rounded-[1.75rem]">
-                  <div className="border-gold-gradient h-full rounded-[1.75rem] bg-gradient-to-b from-navy-700/50 to-navy-900/70 p-8">
+                  <SpotlightCard className="border-gold-gradient h-full rounded-[1.75rem] bg-gradient-to-b from-navy-700/50 to-navy-900/70 p-8 shadow-lux-sm transition-shadow duration-700 ease-lux hover:shadow-lux-lg">
                     <span className="grid size-12 place-items-center rounded-xl bg-gold-gradient text-navy">
                       <Icon className="size-6" strokeWidth={1.7} />
                     </span>
                     <h3 className="mt-6 font-display text-3xl font-semibold text-pearl">{title}</h3>
                     <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">{text}</p>
-                  </div>
+                  </SpotlightCard>
                 </TiltCard>
               </StaggerItem>
             ))}
@@ -179,10 +180,12 @@ export default function About() {
 
           <StaggerGroup className="mt-14 grid gap-px overflow-hidden rounded-[1.75rem] border border-gold/15 bg-gold/15 sm:grid-cols-2 lg:grid-cols-3" stagger={0.08}>
             {STRUCTURE.map(({ icon: Icon, title, text }) => (
-              <StaggerItem key={title} className="group bg-navy-900 p-8 transition-colors duration-500 hover:bg-navy-800">
-                <Icon className="size-7 text-gold transition-transform duration-500 group-hover:scale-110" strokeWidth={1.5} />
-                <h3 className="mt-5 font-display text-2xl font-semibold text-pearl">{title}</h3>
-                <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{text}</p>
+              <StaggerItem key={title} className="group bg-navy-900 transition-colors duration-700 ease-lux hover:bg-navy-800">
+                <SpotlightCard edge={false} size={360} className="h-full overflow-hidden p-8">
+                  <Icon className="size-7 text-gold transition-[scale,rotate] duration-700 ease-lux group-hover:-rotate-6 group-hover:scale-110" strokeWidth={1.5} />
+                  <h3 className="mt-5 font-display text-2xl font-semibold text-pearl">{title}</h3>
+                  <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{text}</p>
+                </SpotlightCard>
               </StaggerItem>
             ))}
           </StaggerGroup>

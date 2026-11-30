@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { ArrowRight, Hospital, ScanFace } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Reveal } from '@/components/effects/Reveal'
+import { SpotlightCard } from '@/components/effects/Spotlight'
 import { Eyebrow, GoldItalic } from '@/components/layout/SectionHeading'
 import { CLINIC } from '@/lib/clinic'
 
@@ -51,7 +52,7 @@ export function Orthognathic() {
                   { icon: ScanFace, title: 'Planejamento virtual', text: 'Simulação 3D das bases ósseas antes da cirurgia.' },
                   { icon: Hospital, title: 'Ambiente hospitalar', text: `Equipe multidisciplinar no ${CLINIC.partnerHospital}.` },
                 ].map(({ icon: Icon, title, text }) => (
-                  <div key={title} className="glass flex items-start gap-4 rounded-2xl border border-gold/15 p-5">
+                  <SpotlightCard key={title} className="glass lift flex items-start gap-4 rounded-2xl border border-gold/15 p-5">
                     <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-gold-gradient text-navy">
                       <Icon className="size-6" strokeWidth={1.7} />
                     </span>
@@ -59,7 +60,7 @@ export function Orthognathic() {
                       <span className="block font-display text-xl font-semibold text-pearl">{title}</span>
                       <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">{text}</span>
                     </span>
-                  </div>
+                  </SpotlightCard>
                 ))}
               </div>
             </div>

@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { ArrowUpRight, AtSign, CalendarDays, Clock, MapPin, Navigation, Send } from 'lucide-react'
+import { ArrowUpRight, AtSign, CalendarDays, Clock, MapPin, Navigation, Phone, Send } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -10,6 +10,8 @@ import { InstagramIcon, WhatsAppIcon } from '@/components/brand/icons'
 import { PageHero } from '@/components/layout/PageHero'
 import { GoldItalic } from '@/components/layout/SectionHeading'
 import { Reveal, StaggerGroup, StaggerItem } from '@/components/effects/Reveal'
+import { SpotlightCard } from '@/components/effects/Spotlight'
+import { CopyButton } from '@/components/CopyButton'
 import { TREATMENTS } from '@/data/treatments'
 import { useSeo } from '@/hooks/useSeo'
 import { CLINIC, MAP_DIRECTIONS_URL, MAP_EMBED_URL } from '@/lib/clinic'
@@ -82,12 +84,13 @@ export default function Contact() {
                     target="_blank"
                     rel="noopener noreferrer"
                     className={cn(
-                      'border-gold-gradient group flex h-full flex-col rounded-[1.5rem] p-6 transition duration-500 hover:-translate-y-1',
+                      'border-gold-gradient lift group block h-full overflow-hidden rounded-[1.5rem] transition-[translate,box-shadow,scale,background-color] duration-700 ease-lux active:scale-[0.98]',
                       c.primary
-                        ? 'bg-gradient-to-br from-gold/25 via-navy-700/60 to-navy-800/70 hover:shadow-[0_24px_60px_-30px_rgb(201_168_106/0.6)]'
+                        ? 'bg-gradient-to-br from-gold/25 via-navy-700/60 to-navy-800/70'
                         : 'bg-navy-800/50 hover:bg-navy-700/50',
                     )}
                   >
+                    <SpotlightCard className="flex h-full flex-col rounded-[1.5rem] p-6">
                     <span
                       className={cn(
                         'grid size-12 place-items-center rounded-xl',
@@ -100,8 +103,9 @@ export default function Contact() {
                     <span className="mt-1 break-all font-display text-2xl font-semibold text-pearl">{c.value}</span>
                     <span className="mt-auto inline-flex items-center gap-1.5 pt-5 text-sm font-semibold text-gold-light">
                       {c.cta}
-                      <ArrowUpRight className="size-4 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                      <ArrowUpRight className="size-4 transition-transform duration-500 ease-lux group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                     </span>
+                    </SpotlightCard>
                   </a>
                 </StaggerItem>
               ))}
@@ -137,6 +141,16 @@ export default function Contact() {
                   {CLINIC.address && <span className="block text-pearl">{CLINIC.address}</span>}
                   {CLINIC.cityState}
                 </p>
+              </div>
+              {/* Ações rápidas */}
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <CopyButton text={CLINIC.whatsappDisplay} label="Copiar número" successMessage="Número copiado!" className="w-full" />
+                <Button asChild size="sm" variant="ghost" className="w-full text-gold-light">
+                  <a href={CLINIC.phoneHref}>
+                    <Phone />
+                    Ligar agora
+                  </a>
+                </Button>
               </div>
             </Reveal>
           </div>

@@ -116,7 +116,7 @@ export function BookingCalendar({
                     aria-label={`${formatDateLong(date)}${disabled ? ' — indisponível' : ''}`}
                     title={disabled ? `${WEEKDAY_SHORT[di]} — indisponível` : undefined}
                     className={cn(
-                      'relative mx-auto grid aspect-square w-full max-w-[52px] place-items-center rounded-full text-[15px] font-semibold transition-all duration-300',
+                      'relative mx-auto grid aspect-square w-full max-w-[52px] place-items-center rounded-full text-[15px] font-semibold transition-[background-color,color,box-shadow,scale] duration-500 ease-lux enabled:active:scale-90',
                       selected
                         ? 'bg-gold-gradient text-navy shadow-[0_8px_24px_-6px_rgb(201_168_106/0.7)]'
                         : disabled
