@@ -40,11 +40,11 @@ export function ResultsShowcase() {
           </Reveal>
         </div>
 
-        <Reveal y={50} className="mt-14 grid gap-8 sm:mt-20 lg:grid-cols-[1.45fr_0.55fr] lg:items-center lg:gap-14">
-          <div key={item.id} className="case-swap">
+        <Reveal y={50} className="mt-14 grid grid-cols-[minmax(0,1fr)] gap-8 sm:mt-20 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,0.55fr)] lg:items-center lg:gap-14">
+          <div key={item.id} className="case-swap min-w-0">
             <CaseCompare item={item} hint={current === 0} />
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="label-caps text-[0.62rem] text-navy-900/45">
               Caso {String(current + 1).padStart(2, '0')} / {String(CASES.length).padStart(2, '0')}
             </p>
