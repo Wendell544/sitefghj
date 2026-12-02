@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { gsap, useGSAP, prefersReducedMotion, type ScrollTrigger } from '@/site/motion/gsap'
+import { gsap, useGSAP, hasFinePointer, prefersReducedMotion, type ScrollTrigger } from '@/site/motion/gsap'
 import { useSmoothScroll } from '@/site/motion/SmoothScroll'
 import { BEFORE, SmileMorph } from '@/site/ui/SmileMorph'
 import { cn } from '@/lib/utils'
@@ -14,8 +14,12 @@ const STEPS = [
 const STARTS = [0, 0.27, 0.51, 0.75]
 
 /**
- * História da transformação: a seção fica fixa enquanto a rolagem conduz o sorriso
+ * História da transformação: a seção fica fixa na tela enquanto a rolagem conduz o sorriso
  * do "antes" ao "depois" em 4 etapas. Tocar numa etapa leva direto a ela.
+ *
+ * Quem segura a tela é o CSS (`position: sticky`, ver `.story` em site.css) — o navegador move
+ * isso sozinho, sem tremer. O GSAP só acompanha a rolagem (sem "pin"). A arcada 3D de partículas
+ * é desenhada pela cena global dentro do espaço reservado `.story-arch`.
  */
 export function SmileStory() {
   const ref = useRef<HTMLElement>(null)
@@ -52,15 +56,20 @@ export function SmileStory() {
       )
       gsap.set(stains, { opacity: 0.6 })
 
+      const section = ref.current!
+      const pin = section.querySelector<HTMLElement>('[data-pin]')!
+      // fixa na tela (sticky) ou, em tela muito baixa, rolando normalmente — o CSS decide
+      const sticky = () => getComputedStyle(pin).position === 'sticky'
+
       const tl = gsap.timeline({
         defaults: { ease: 'none' },
         scrollTrigger: {
-          trigger: ref.current,
-          pin: ref.current!.querySelector('[data-pin]'),
-          start: 'top top',
-          end: () => `+=${Math.round(window.innerHeight * 2.6)}`,
-          scrub: 0.7,
-          anticipatePin: 1,
+          trigger: section,
+          start: () => (sticky() ? 'top top' : 'top 75%'),
+          // trecho em que o bloco fica fixo = altura da seção − altura da tela (não depende da barra do navegador)
+          end: () => (sticky() ? `+=${Math.max(1, section.offsetHeight - pin.offsetHeight)}` : 'bottom 40%'),
+          // computador: a rolagem suave (Lenis) já amacia; celular: um respiro curto
+          scrub: hasFinePointer() ? true : 0.35,
           invalidateOnRefresh: true,
           onUpdate(self) {
             barRef.current!.style.transform = `scaleX(${self.progress})`
@@ -92,19 +101,16 @@ export function SmileStory() {
   }
 
   return (
-    <section ref={ref} data-scene="arch" className="relative bg-navy-950 text-pearl" aria-labelledby="transformacao-titulo">
-      <div data-pin className="relative flex h-svh flex-col overflow-hidden">
+    <section ref={ref} data-scene="arch" className="story bg-navy-950 text-pearl" aria-labelledby="transformacao-titulo">
+      <div data-pin className="story__pin">
         <div aria-hidden className="story-glow pointer-events-none absolute inset-0" />
-        <div
-          data-scene-content
-          className="site-container relative grid flex-1 content-center gap-8 py-20 lg:grid-cols-[0.8fr_1.2fr] lg:items-center lg:gap-16"
-        >
+        <div data-scene-content className="story__grid site-container">
           <div>
             <p className="flex items-center gap-4">
               <span aria-hidden className="h-px w-10 bg-gold" />
               <span className="label-caps text-gold">Transformação</span>
             </p>
-            <h2 id="transformacao-titulo" className="display-m mt-5 sm:mt-7">
+            <h2 id="transformacao-titulo" className="display-m mt-4 sm:mt-7">
               Do primeiro olhar ao <em className="text-gold">sorriso final.</em>
             </h2>
 
@@ -122,17 +128,22 @@ export function SmileStory() {
                       <span className="label-caps text-[0.62rem] text-gold">0{i + 1}</span>
                       <span className="font-display text-2xl">{step.name}</span>
                     </span>
-                    <span className="story-step__text block pl-9 text-sm leading-relaxed text-pearl/65">{step.text}</span>
+                    <span className="story-step__body">
+                      <span className="story-step__text">
+                        <span className="block pl-9 pt-2 text-sm leading-relaxed text-pearl/65">{step.text}</span>
+                      </span>
+                    </span>
                   </button>
                 </li>
               ))}
             </ol>
           </div>
 
-          {/* a arcada 3D de partículas se posiciona pelo eixo desta coluna, no espaço livre */}
-          <div data-scene-anchor="smile">
-            <SmileMorph className="mx-auto max-w-[46rem]" />
-            <div className="mx-auto mt-8 max-w-[38rem]">
+          {/* coluna do sorriso: ilustração, espaço da arcada 3D (a cena desenha dentro dele) e andamento */}
+          <div data-scene-anchor="smile" className="story__stage">
+            <SmileMorph className="story__smile" />
+            <div data-scene-anchor="arch" aria-hidden className="story-arch" />
+            <div className="story__meter">
               <div className="flex items-center justify-between text-[0.62rem]">
                 <span className="label-caps text-pearl/50">Antes</span>
                 <span className="label-caps text-gold">Depois</span>
@@ -140,7 +151,7 @@ export function SmileStory() {
               <div className="relative mt-3 h-px bg-pearl/15">
                 <div ref={barRef} className="absolute inset-0 origin-left bg-gold" style={{ transform: 'scaleX(0)' }} />
               </div>
-              <div className="mt-6 lg:hidden">
+              <div className="mt-4 lg:hidden">
                 <div className="flex gap-2" role="tablist" aria-label="Etapas">
                   {STEPS.map((step, i) => (
                     <button
@@ -154,14 +165,14 @@ export function SmileStory() {
                     />
                   ))}
                 </div>
-                <p className="mt-5 font-display text-2xl">
+                <p className="mt-3 font-display text-2xl">
                   <span className="label-caps mr-3 align-middle text-[0.62rem] text-gold">0{active + 1}</span>
                   {STEPS[active].name}
                 </p>
-                <p className="mt-2 min-h-[3lh] text-sm leading-relaxed text-pearl/65">{STEPS[active].text}</p>
+                <p className="mt-1.5 min-h-[3lh] text-sm leading-relaxed text-pearl/65">{STEPS[active].text}</p>
               </div>
+              <p className="mt-3 text-center text-[0.68rem] leading-snug text-pearl/40 sm:text-xs lg:mt-6">Ilustração do processo — cada plano de tratamento é individual.</p>
             </div>
-            <p className="mt-6 text-center text-xs text-pearl/40">Ilustração do processo — cada plano de tratamento é individual.</p>
           </div>
         </div>
       </div>
