@@ -40,6 +40,7 @@ import { gsap, ScrollTrigger } from '@/site/motion/gsap'
 import type { ToothMesh } from '@/site/webgl/tooth-geometry'
 import type { SceneControls } from './store'
 import { buildParticles } from './shapes'
+import { fitArch, prepareArch, type Slot } from './arch-fit'
 
 export type EngineOptions = {
   reducedMotion: boolean
@@ -401,7 +402,7 @@ const POSES: Record<string, (o: Pose, c: PoseCtx) => void> = {
     o.focus = AT.corner
   },
   // Transformação: a poeira vira uma arcada que se alinha com a rolagem (antes → depois)
-  // (posição e tamanho vêm do espaço livre acima/abaixo do conteúdo — nunca por cima do texto)
+  // (posição e tamanho vêm do espaço reservado `.story-arch` da seção — nunca por cima do texto)
   arch(o, c) {
     setW(o, 0, 1, 0, 0, 0)
     o.align = smooth((c.p - 0.08) / 0.72)
@@ -536,7 +537,13 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
   }
 
   const maxDpr = lowEnd ? 1 : 1.25
-  let dpr = Math.min(window.devicePixelRatio || 1, maxDpr)
+  // teto de pixels desenhados: telas enormes (e tablets) não precisam de tudo isso para um fundo de
+  // brilho e poeira — a resolução é o que mais pesa na placa de vídeo
+  const maxPixels = lowEnd ? 1.6e6 : touch ? 1.5e6 : 3.2e6
+  const baseDpr = Math.min(window.devicePixelRatio || 1, maxDpr)
+  let dpr = baseDpr
+  /** multiplicador do regulador de desempenho (1 = sem restrição) */
+  let dprScale = 1
   renderer.setPixelRatio(dpr)
   renderer.setClearColor(new Color().setRGB(...NAVY_900, 'srgb'), 1)
   renderer.toneMapping = NeutralToneMapping
@@ -575,7 +582,7 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
   ringLight.position.set(0, 4.5, 7)
   ringLight.lookAt(0, 0, 0)
   envScene.add(ringLight)
-  const envTarget = pmrem.fromScene(envScene, 0.035)
+  let envTarget = pmrem.fromScene(envScene, 0.035)
   scene.environment = envTarget.texture
   envScene.traverse((obj) => {
     if (obj instanceof Mesh) {
@@ -695,22 +702,9 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
 
   // ---- Partículas
   const data = buildParticles(mesh.surface, lowEnd ? 4000 : touch ? 5000 : 10000, mesh.height)
-  // caixa da arcada (já inclinada para a câmera) — para caber no espaço livre da seção
-  const ARCH_BOX = (() => {
-    const c = Math.cos(0.42), sn = Math.sin(0.42)
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity
-    for (const arr of [data.arch, data.archBefore]) {
-      for (let i = 0; i < data.count; i++) {
-        const x = arr[i * 3]
-        const y = c * arr[i * 3 + 1] - sn * arr[i * 3 + 2]
-        if (x < x0) x0 = x
-        if (x > x1) x1 = x
-        if (y < y0) y0 = y
-        if (y > y1) y1 = y
-      }
-    }
-    return { w: (x1 - x0) * 1.06, h: (y1 - y0) * 1.12, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 }
-  })()
+  // posições da arcada em vários estados da animação (giro, "antes" → "depois") — para caber, com
+  // perspectiva e tudo, no espaço reservado da seção (ver arch-fit.ts)
+  const archSamples = prepareArch(data.arch, data.archBefore, data.count)
   const pointsGeometry = new BufferGeometry()
   pointsGeometry.setAttribute('position', new BufferAttribute(data.tooth, 3))
   pointsGeometry.setAttribute('aBurst', new BufferAttribute(data.burst, 3))
@@ -769,9 +763,15 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
   let docHeight = 1e9
   let footerRect: Rect | null = null
   let nativeY = window.scrollY
-  let headerH = 72
-  /** "Transformação": a seção fica fixa; guardamos onde o conteúdo está dentro dela */
-  let smile: { start: number; len: number; top: number; bottom: number; cx: number; w: number } | null = null
+  /**
+   * "Transformação": a seção fica fixa na tela (sticky) por `len` px de rolagem, a partir de `start`.
+   * A arcada já vem ajustada ao espaço reservado dela: centro (u, v), escala, altura na tela (px).
+   */
+  let smile: { start: number; len: number; u: number; v: number; scale: number; px: number; vis: number } | null = null
+  let smileKey = ''
+  let observedSlot: Element | null = null
+  // o espaço reservado muda de tamanho sem a página mudar (fonte que chega, texto de 2 ou 3 linhas)
+  const slotRo = new ResizeObserver(() => queueMeasure())
 
   const rectOf = (el: HTMLElement | null): Rect | null => {
     if (!el) return null
@@ -779,35 +779,44 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
     return { top: o.top, left: o.left, width: el.offsetWidth, height: el.offsetHeight }
   }
   const measureSmile = () => {
-    const col = document.querySelector<HTMLElement>('[data-scene-anchor="smile"]')
-    const pinEl = col?.closest<HTMLElement>('[data-pin]')
-    const grid = col?.closest<HTMLElement>('[data-scene-content]')
-    if (!col || !pinEl || !grid) return null
+    const slotEl = document.querySelector<HTMLElement>('[data-scene-anchor="arch"]')
+    const pinEl = slotEl?.closest<HTMLElement>('[data-pin]')
+    const section = pinEl?.parentElement
+    if (observedSlot !== slotEl) {
+      if (observedSlot) slotRo.unobserve(observedSlot)
+      if (slotEl) slotRo.observe(slotEl)
+      observedSlot = slotEl
+    }
+    if (!slotEl || !pinEl || !section) return null
     // medidas relativas ao bloco fixo (valem esteja ele fixado ou não)
     const pr = pinEl.getBoundingClientRect()
-    let top = Infinity
-    let bottom = -Infinity
-    for (const child of Array.from(grid.children)) {
-      const r = child.getBoundingClientRect()
-      if (r.height <= 0) continue
-      top = Math.min(top, r.top)
-      bottom = Math.max(bottom, r.bottom)
-    }
-    if (!Number.isFinite(top)) return null
-    const cr = col.getBoundingClientRect()
-    const spacer = pinEl.parentElement?.classList.contains('pin-spacer') ? pinEl.parentElement : null
+    const sr = slotEl.getBoundingClientRect()
+    const sticky = getComputedStyle(pinEl).position === 'sticky'
+    const start = docOffset(section).top
+    const len = sticky ? Math.max(0, section.offsetHeight - pinEl.offsetHeight) : 0
+    const rel = sr.top - pr.top
+    // a conta da arcada só se refaz quando o espaço reservado (ou a tela) muda de verdade
+    const key = [Math.round(sr.left), Math.round(rel), Math.round(sr.width), Math.round(sr.height), width, height].join('|')
+    if (key === smileKey && smile) return { ...smile, start, len }
+    smileKey = key
+    if (sr.width < 8 || sr.height < 8) return { start, len, u: 0.5, v: 0.5, scale: 1, px: 0, vis: 0 }
+    const slot: Slot = { cx: sr.left + sr.width / 2, cy: rel + sr.height / 2, w: sr.width, h: sr.height }
+    const fit = fitArch(archSamples, { width, height, fov: camera.fov, camZ: camera.position.z }, slot)
     return {
-      start: docOffset(spacer ?? pinEl).top,
-      len: spacer ? Math.max(0, spacer.offsetHeight - pinEl.offsetHeight) : 0,
-      top: top - pr.top,
-      bottom: bottom - pr.top,
-      cx: cr.left + cr.width / 2,
-      w: cr.width,
+      start,
+      len,
+      u: (fit.x + halfW) / (2 * halfW),
+      v: (halfH - fit.y) / (2 * halfH),
+      scale: fit.S / (Math.min(halfW, halfH) * shapeK),
+      px: fit.px,
+      vis: smooth((sr.height - 56) / 40),
     }
   }
   const measure = () => {
     nativeY = window.scrollY
-    viewH = window.innerHeight
+    // altura da cena (100lvh): no celular, `innerHeight` muda a cada vez que a barra do navegador
+    // aparece/some durante a rolagem, e isso bagunçava as transições de capítulo
+    viewH = Math.max(1, canvas.clientHeight)
     chapters = Array.from(document.querySelectorAll<HTMLElement>('[data-scene]'))
       .map((el) => ({ pose: el.dataset.scene ?? 'drift', top: docOffset(el).top, height: el.offsetHeight, span: el.offsetHeight }))
       .filter((c) => c.height > 0 && POSES[c.pose])
@@ -822,7 +831,6 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
     docHeight = end
     heroRect = rectOf(document.querySelector<HTMLElement>('[data-scene-anchor="hero"]'))
     footerRect = rectOf(document.querySelector<HTMLElement>('[data-scene-anchor="footer"]'))
-    headerH = document.querySelector<HTMLElement>('.site-header')?.offsetHeight ?? 72
     smile = measureSmile()
     dirty = 3
     lastActive = performance.now()
@@ -839,6 +847,12 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
   const resize = () => {
     width = Math.max(1, canvas.clientWidth)
     height = Math.max(1, canvas.clientHeight)
+    // resolução: limite do aparelho, teto de pixels da tela e o fator do regulador de desempenho
+    const nextDpr = Math.max(0.6, Math.min(baseDpr, Math.sqrt(maxPixels / (width * height))) * dprScale)
+    if (Math.abs(nextDpr - dpr) > 0.01) {
+      dpr = nextDpr
+      renderer.setPixelRatio(dpr)
+    }
     renderer.setSize(width, height, false)
     camera.aspect = width / height
     camera.updateProjectionMatrix()
@@ -850,6 +864,8 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
     pointUniforms.uAspect.value = camera.aspect
     pointUniforms.uPR.value = dpr
     lastActive = performance.now()
+    // redimensionar apaga o quadro: redesenha já, para não piscar até o próximo ciclo
+    if (compiled && !failed && !lost) renderer.render(scene, camera)
     queueMeasure()
   }
 
@@ -927,7 +943,15 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
   const bodyRo = new ResizeObserver(queueMeasure)
   bodyRo.observe(document.body)
   ScrollTrigger.addEventListener('refresh', queueMeasure)
-  window.addEventListener('resize', queueMeasure, { passive: true })
+  // no celular o `resize` da janela dispara a cada vez que a barra do navegador aparece/some durante a
+  // rolagem: só a mudança de largura (girar a tela) interessa — o tamanho da cena é visto pelo `ro`
+  let lastInnerW = window.innerWidth
+  const onWindowResize = () => {
+    if (touch && window.innerWidth === lastInnerW) return
+    lastInnerW = window.innerWidth
+    queueMeasure()
+  }
+  window.addEventListener('resize', onWindowResize, { passive: true })
 
   // ---------------------------------------------------------------------------
   // Estado e quadro
@@ -984,41 +1008,37 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
     out.h = halfH * (touch ? 0.62 : 0.95) * pose.toothScale
   }
 
-  // Arcada: centro no eixo da ilustração do sorriso, na maior faixa livre (acima ou abaixo do
-  // conteúdo da seção fixa), com o tamanho que couber; se não couber, ela some suavemente.
+  // Arcada: fica DENTRO do espaço reservado da seção (`.story-arch`), com um tamanho único que não
+  // muda durante a rolagem (ver arch-fit.ts). Com a seção fixa na tela a posição também não muda;
+  // antes e depois, a arcada acompanha o bloco subindo/descendo com a página.
   const placeArch = (y: number) => {
     const sm = smile
     if (!sm) {
+      // sem a seção na página nenhum capítulo usa a arcada: fica escondida (nunca "perdida" na tela)
       archPlace.at[0] = 0.5
       archPlace.at[1] = 0.86
       archPlace.scale = 0.8
-      archPlace.vis = 1
+      archPlace.vis = 0
       archPlace.px = 170
       return
     }
-    const pinnedTop = y < sm.start ? sm.start - y : y > sm.start + sm.len ? sm.start + sm.len - y : 0
-    const upA = headerH + 10
-    const upB = pinnedTop + sm.top - 14
-    const downA = pinnedTop + sm.bottom + 14
-    const downB = viewH - (touch ? 86 : 24)
-    const useUp = upB - upA > downB - downA
-    const bandTop = useUp ? upA : downA
-    const bandH = Math.max(0, useUp ? upB - upA : downB - downA)
-    const perPx = (2 * halfH) / height
-    const maxW = Math.min(sm.w, width - 32) * 0.92
-    const S = Math.max(0.05, Math.min((bandH * perPx) / ARCH_BOX.h, (maxW * perPx) / ARCH_BOX.w))
-    archPlace.vis = smooth((bandH - 34) / 28)
-    archPlace.px = (S * ARCH_BOX.h) / perPx
-    const cx = (sm.cx / width) * 2 * halfW - halfW - ARCH_BOX.cx * S
-    const cy = halfH - (bandTop + bandH / 2) * perPx - ARCH_BOX.cy * S
-    archPlace.at[0] = (cx + halfW) / (2 * halfW)
-    archPlace.at[1] = (halfH - cy) / (2 * halfH)
-    archPlace.scale = S / (Math.min(halfW, halfH) * shapeK)
+    // topo do bloco da seção na tela: 0 enquanto fixo; antes/depois ele se move com a página
+    const blockTop = y < sm.start ? sm.start - y : y > sm.start + sm.len ? sm.start + sm.len - y : 0
+    archPlace.at[0] = sm.u
+    archPlace.at[1] = sm.v + blockTop / height
+    archPlace.scale = sm.scale
+    archPlace.vis = sm.vis
+    archPlace.px = sm.px
   }
 
   const fillPose = (o: Pose, chapter: Chapter, y: number) => {
     resetPose(o)
     ctx.p = Math.min(1, Math.max(0, (y - chapter.top) / Math.max(1, chapter.height - viewH)))
+    // "Transformação": a arcada segue exatamente o trecho em que a seção fica fixa na tela — o
+    // mesmo que conduz o sorriso 2D — e não a altura da tela (que muda com a barra do navegador)
+    if (chapter.pose === 'arch' && smile && smile.len > 0 && Math.abs(chapter.top - smile.start) < 2) {
+      ctx.p = Math.min(1, Math.max(0, (y - smile.start) / smile.len))
+    }
     ctx.q = Math.max(0, (y - chapter.top) / Math.max(1, viewH))
     ctx.wide = width / height > 1.05
     POSES[chapter.pose](o, ctx)
@@ -1074,38 +1094,47 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
     shineT = 0
   }
 
-  // Regulador: se o aparelho não sustenta ~48 qps, alivia (resolução → partículas → desliga)
+  // Regulador de desempenho: se o aparelho não sustenta ~40 qps por vários segundos, alivia um pouco
+  // (resolução e quantidade de partículas) — no máximo 2 degraus, e a cena NUNCA é desligada por
+  // lentidão (antes, o 3º degrau apagava o 3D de vez e a página dava um salto). Nada de recompilar
+  // shader no meio da rolagem: o dente mantém o brilho completo em qualquer degrau.
+  const LEVELS = [
+    { scale: 1, parts: 1 },
+    { scale: 0.85, parts: 0.8 },
+    { scale: 0.72, parts: 0.62 },
+  ]
   let ema = 16.7
   let samples = 0
   let slow = 0
   let level = 0
+  let govFrom = 0
   let failed = false
+  /** a conexão com a placa de vídeo caiu (celular em segundo plano…) e ainda pode voltar */
+  let lost = false
+  let lostTimer = 0
+  const applyLevel = () => {
+    dprScale = LEVELS[level].scale
+    pointsGeometry.setDrawRange(0, Math.floor(data.count * LEVELS[level].parts))
+    resize()
+  }
   const downgrade = () => {
-    level++
     samples = 0
     slow = 0
-    if (level === 1) {
-      dpr = Math.min(dpr, 1)
-      renderer.setPixelRatio(dpr)
-      pointsGeometry.setDrawRange(0, Math.floor(data.count * 0.7))
-      resize()
-    } else if (level === 2) {
-      dpr = Math.min(dpr, 0.8)
-      renderer.setPixelRatio(dpr)
-      pointsGeometry.setDrawRange(0, Math.floor(data.count * 0.45))
-      crystal.clearcoat = 0
-      crystal.iridescence = 0
-      crystal.needsUpdate = true
-      resize()
-    } else if (!options.allowSoftware) {
-      fail()
-    }
+    ema = 16.7
+    if (level >= LEVELS.length - 1) return
+    level++
+    applyLevel()
   }
   const govern = (deltaMs: number) => {
-    ema += (Math.min(deltaMs, 100) - ema) * 0.05
-    if (++samples < 45) return
-    slow = ema > 21 ? slow + 1 : Math.max(0, slow - 2)
-    if (slow > 60) downgrade()
+    const now = performance.now()
+    // aquecimento: carregamento da página, fontes e a animação de entrada não contam
+    if (!govFrom) govFrom = now + 5000
+    if (now < govFrom) return
+    // um tranco isolado (coleta de lixo, troca de página) vale no máximo 2 quadros
+    ema += (Math.min(deltaMs, 34) - ema) * 0.06
+    if (++samples < 90) return
+    slow = ema > 24 ? slow + 1 : Math.max(0, slow - 3)
+    if (slow > 150) downgrade()
   }
 
   let readyResolve: () => void = () => undefined
@@ -1115,7 +1144,7 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
 
   let tickMs = 0
   const tick = (_t: number, deltaMs: number) => {
-    if (!compiled || failed) return
+    if (!compiled || failed || lost) return
     const t0 = debug ? performance.now() : 0
     const dt = Math.min(deltaMs, 50) / 1000
     if (!reduced) time += dt
@@ -1262,11 +1291,37 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
   const onVisibility = () => (document.visibilityState === 'visible' ? start() : stop())
   document.addEventListener('visibilitychange', onVisibility)
 
+  // Conexão com a placa de vídeo perdida (comum no celular ao voltar de outro app): em vez de
+  // desligar o 3D de vez, espera ela voltar, refaz o reflexo do cristal e continua de onde estava.
+  // Só se não voltar em alguns segundos é que a página usa a versão sem 3D.
   const onLost = (e: Event) => {
     e.preventDefault()
-    fail()
+    lost = true
+    window.clearTimeout(lostTimer)
+    lostTimer = window.setTimeout(() => lost && fail(), 6000)
+  }
+  const onRestored = () => {
+    if (failed) return
+    // gerador novo (o antigo já foi descartado depois da 1ª montagem do reflexo)
+    const gen = new PMREMGenerator(renderer)
+    try {
+      const next = gen.fromScene(envScene, 0.035)
+      scene.environment = next.texture
+      envTarget.dispose()
+      envTarget = next
+      lost = false
+      window.clearTimeout(lostTimer)
+      dirty = 3
+      lastActive = performance.now()
+    } catch (error) {
+      console.info('[cena 3D] não foi possível restaurar a cena:', error)
+      fail()
+    } finally {
+      gen.dispose()
+    }
   }
   canvas.addEventListener('webglcontextlost', onLost)
+  canvas.addEventListener('webglcontextrestored', onRestored)
 
   function fail() {
     if (failed) return
@@ -1344,7 +1399,7 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
       ro.disconnect()
       bodyRo.disconnect()
       ScrollTrigger.removeEventListener('refresh', queueMeasure)
-      window.removeEventListener('resize', queueMeasure)
+      window.removeEventListener('resize', onWindowResize)
       window.removeEventListener('pointermove', onPointerMove)
       document.documentElement.removeEventListener('pointerleave', onLeave)
       window.removeEventListener('touchstart', onTouch)
@@ -1355,6 +1410,9 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
       window.removeEventListener('deviceorientation', onOrientation)
       document.removeEventListener('visibilitychange', onVisibility)
       canvas.removeEventListener('webglcontextlost', onLost)
+      canvas.removeEventListener('webglcontextrestored', onRestored)
+      window.clearTimeout(lostTimer)
+      slotRo.disconnect()
       toothGeometry.dispose()
       pointsGeometry.dispose()
       crystal.dispose()
