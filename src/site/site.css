@@ -723,6 +723,121 @@
   }
 
   /* ---------------- História da transformação ---------------- */
+  /* A seção é alta e o conteúdo fica "colado" na tela com position: sticky: quem segura é o
+     navegador (compositor), não o JS — o "pin" do GSAP (position: fixed trocado a cada quadro)
+     tremia no celular. São 100svh de tela + 260svh de rolagem para conduzir as 4 etapas.
+     Sem movimento reduzido e com altura de tela suficiente vale o modo fixo (mais abaixo);
+     fora disso a seção é uma tela comum, com tudo visível. */
+  .story {
+    position: relative;
+  }
+  .story__pin {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100svh;
+  }
+  .story__grid {
+    position: relative;
+    flex: 1 1 auto;
+    display: grid;
+    align-content: center;
+    gap: 2rem;
+    padding-block: 6rem 3rem;
+  }
+  .story__stage {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .story__smile {
+    flex: none;
+    margin-inline: auto;
+    max-width: 46rem;
+  }
+  /* Espaço reservado para a arcada 3D de partículas: o motor desenha ali dentro (e só ali), então ela
+     nunca passa por cima do texto. A arcada é uma faixa larga e baixa (cerca de 3,4 : 1) e o espaço
+     segue essa proporção. */
+  .story-arch {
+    flex: none;
+    width: 100%;
+    max-width: 46rem;
+    margin-inline: auto;
+    aspect-ratio: 3.3 / 1;
+  }
+  .story__meter {
+    flex: none;
+    margin-inline: auto;
+    width: 100%;
+    max-width: 38rem;
+  }
+  @media (min-width: 1024px) {
+    .story__grid {
+      grid-template-columns: 0.8fr 1.2fr;
+      align-items: center;
+      column-gap: 4rem;
+    }
+  }
+  /* Modo fixo: celular/tablet com pelo menos 28rem de altura; computador com pelo menos 37,5rem
+     (a coluna de etapas precisa caber). Abaixo disso (ex.: celular deitado) é uma tela comum. */
+  @media (prefers-reduced-motion: no-preference) and (min-height: 28rem) and (max-width: 63.99rem),
+    (prefers-reduced-motion: no-preference) and (min-height: 37.5rem) and (min-width: 64rem) {
+    .story {
+      height: 360vh;
+      height: 360svh;
+    }
+    .story__pin {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      height: 100svh;
+      min-height: 0;
+      overflow: hidden;
+    }
+    /* a grade ocupa exatamente a tela abaixo do cabeçalho; a coluna do sorriso se centraliza nela */
+    .story__grid {
+      flex: 1 1 0;
+      min-height: 0;
+      grid-template-rows: auto minmax(0, 1fr);
+      align-content: stretch;
+      gap: 0.75rem;
+      padding-block: 5.25rem max(1rem, env(safe-area-inset-bottom));
+    }
+    .story__stage {
+      height: 100%;
+      min-height: 0;
+      justify-content: center;
+      gap: 0.75rem;
+    }
+    /* se faltar altura, o desenho do sorriso encolhe um pouco (a arcada mantém o mínimo) */
+    .story__smile {
+      flex: 0 1 auto;
+      min-height: 5.5rem;
+      max-height: clamp(6rem, 34vh, 20rem);
+      max-height: clamp(6rem, 34svh, 20rem);
+    }
+    .story-arch {
+      flex: 0 1 auto;
+      min-height: 6.25rem;
+      max-height: 17rem;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) and (min-height: 37.5rem) and (min-width: 64rem) {
+    .story__grid {
+      grid-template-rows: minmax(0, 1fr);
+      padding-block: 5.5rem 2rem;
+    }
+    .story__stage {
+      gap: 1rem;
+    }
+  }
+  /* celular baixo demais para caber a arcada junto do resto: fica só o sorriso ilustrado */
+  @media (prefers-reduced-motion: no-preference) and (min-height: 28rem) and (max-height: 38.99rem) and (max-width: 63.99rem) {
+    .story-arch {
+      display: none;
+    }
+  }
   .story-glow {
     background: radial-gradient(50% 50% at 66% 52%, rgb(201 168 106 / 0.1), transparent 70%);
   }
@@ -732,23 +847,28 @@
       color 0.5s,
       background-color 0.5s;
   }
+  /* o texto da etapa abre até a altura real (linhas da grade), sem "estourar" um max-height:
+     uma etapa fecha enquanto a outra abre, e a soma das alturas fica constante (nada pula) */
+  .story-step__body {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.6s var(--ease-out-expo);
+  }
   .story-step__text {
-    max-height: 0;
-    opacity: 0;
+    min-height: 0;
     overflow: hidden;
-    transition:
-      max-height 0.6s var(--ease-out-expo),
-      opacity 0.5s,
-      margin 0.6s var(--ease-out-expo);
+    opacity: 0;
+    transition: opacity 0.5s;
   }
   .story-step.is-active {
     color: var(--pearl);
     background-color: rgb(245 241 232 / 0.04);
   }
+  .story-step.is-active .story-step__body {
+    grid-template-rows: 1fr;
+  }
   .story-step.is-active .story-step__text {
-    max-height: 6rem;
     opacity: 1;
-    margin-top: 0.5rem;
   }
   @media (hover: hover) {
     .story-step:hover {
