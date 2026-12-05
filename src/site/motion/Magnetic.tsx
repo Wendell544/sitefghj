@@ -26,8 +26,10 @@ export function Magnetic({
       const yTo = gsap.quickTo(el, 'y', { duration: 0.7, ease: 'power3.out' })
       let rect: DOMRect | null = null
 
+      // camada própria só enquanto o ímã está agindo (do mouse entrar até a mola assentar)
       const enter = () => {
         rect = el.getBoundingClientRect()
+        el.style.willChange = 'transform'
       }
       const move = contextSafe((e: PointerEvent) => {
         if (!rect) rect = el.getBoundingClientRect()
@@ -36,7 +38,16 @@ export function Magnetic({
       })
       const leave = contextSafe(() => {
         rect = null
-        gsap.to(el, { x: 0, y: 0, duration: 1.1, ease: 'elastic.out(1, 0.35)', overwrite: true })
+        gsap.to(el, {
+          x: 0,
+          y: 0,
+          duration: 1.1,
+          ease: 'elastic.out(1, 0.35)',
+          overwrite: true,
+          onComplete: () => {
+            el.style.willChange = ''
+          },
+        })
       })
       el.addEventListener('pointerenter', enter)
       el.addEventListener('pointermove', move)
@@ -45,13 +56,14 @@ export function Magnetic({
         el.removeEventListener('pointerenter', enter)
         el.removeEventListener('pointermove', move)
         el.removeEventListener('pointerleave', leave)
+        el.style.willChange = ''
       }
     },
     { scope: ref },
   )
 
   return (
-    <span ref={ref} className={cn('inline-block will-change-transform', className)}>
+    <span ref={ref} className={cn('inline-block', className)}>
       {children}
     </span>
   )

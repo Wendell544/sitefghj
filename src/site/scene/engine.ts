@@ -101,6 +101,66 @@ vec3 dcBackdrop(vec2 uv) {
 }
 `
 
+/**
+ * Acabamentos do dente em cada estação da "Jornada" (0 Escuta · 1 Desenho · 2 Prévia · 3 Arte ·
+ * 4 Retorno). Cada um muda a cor do corpo do cristal, o quanto ele acende, o acetinado e um
+ * detalhe próprio desenhado na superfície. Precisa de `dcNoise`/`dcHash` (DISSOLVE) e de `uTime`.
+ */
+const JOURNEY_LOOKS = /* glsl */ `
+struct DcLook { vec3 tint; float gain; float rough; vec3 add; };
+// linha fina e antisserrilhada a cada inteiro de x (largura em pixels)
+float dcLine(float x, float w) {
+  float d = abs(fract(x - 0.5) - 0.5) / max(fwidth(x), 1e-4);
+  return 1.0 - clamp(d / w, 0.0, 1.0);
+}
+DcLook dcLook(float i, vec3 p, float h, float rim) {
+  DcLook l;
+  if (i < 0.5) {
+    // Escuta: marfim natural, acetinado; ondas suaves saem da frente da coroa (como quem escuta)
+    l.tint = vec3(1.0, 0.88, 0.72);
+    l.gain = 0.92;
+    l.rough = 0.36;
+    float r = length(p - vec3(0.0, 0.12, 0.3));
+    float w = fract(r * 3.4 - uTime * 0.4);
+    float ring = smoothstep(0.0, 0.025, w) * (1.0 - smoothstep(0.025, 0.11, w)) * exp(-r * 1.1);
+    l.add = vec3(1.0, 0.82, 0.55) * ring * (0.16 + 0.3 * rim) + vec3(1.0, 0.86, 0.66) * rim * 0.12;
+  } else if (i < 1.5) {
+    // Desenho: o planejamento digital — holograma gelo, com cortes e um feixe de varredura
+    l.tint = vec3(0.5, 0.74, 1.0);
+    l.gain = 0.3;
+    l.rough = 0.2;
+    float grid = max(dcLine(p.y * 22.0, 1.2), dcLine(p.x * 9.0, 1.0) * 0.55);
+    float scan = exp(-pow((h - fract(uTime * 0.22)) * 16.0, 2.0));
+    l.add = vec3(0.55, 0.85, 1.0) * (grid * (0.55 + 0.9 * scan) + scan * 0.3 + rim * 0.65);
+  } else if (i < 2.5) {
+    // Prévia: pérola acesa, com aura branco-dourada pulsando de leve (o sorriso "faz sentido")
+    l.tint = vec3(1.0, 0.97, 0.93);
+    l.gain = 1.3;
+    l.rough = 0.07;
+    float pulse = 0.5 + 0.5 * sin(uTime * 2.1);
+    l.add = vec3(1.0, 0.9, 0.72) * (rim * (1.1 + 0.5 * pulse) + 0.06 * pulse);
+  } else if (i < 3.5) {
+    // Arte: porcelana com filigrana de ouro (linhas orgânicas que correm devagar)
+    l.tint = vec3(1.0, 0.94, 0.84);
+    l.gain = 1.0;
+    l.rough = 0.12;
+    float n = dcNoise(p * 4.2 + vec3(0.0, uTime * 0.06, 0.0)) * 0.7 + dcNoise(p * 9.0 - 1.7) * 0.3;
+    l.add = vec3(1.0, 0.74, 0.36) * (dcLine(n * 9.0, 1.1) * 1.25 + rim * 0.45);
+  } else {
+    // Retorno: branco polido e brilhante, com pontos de luz que piscam (o resultado que dura)
+    l.tint = vec3(1.0, 0.995, 0.985);
+    l.gain = 1.32;
+    l.rough = 0.04;
+    vec3 q = p * 12.0;
+    float rnd = dcHash(floor(q));
+    float tw = pow(max(0.0, sin(uTime * 2.6 + rnd * 40.0)), 8.0);
+    float star = step(0.82, rnd) * tw * (1.0 - smoothstep(0.0, 0.32, length(fract(q) - 0.5)));
+    l.add = vec3(1.0, 0.96, 0.88) * star * 2.4 + vec3(1.0, 0.82, 0.5) * rim * 0.6;
+  }
+  return l;
+}
+`
+
 const BACKDROP_VERTEX = /* glsl */ `
 varying vec2 vUv;
 void main() {
@@ -392,6 +452,23 @@ type PoseCtx = {
   journey: JourneyPlace
 }
 
+/**
+ * Estação da "Jornada" (0–4, contínua) pelo avanço da seção: gira entre as estações e descansa um
+ * pouco em cada uma (dá tempo de ler a etapa — e de ver o dente com o acabamento dela)
+ */
+function journeyStage(p: number) {
+  const raw = Math.min(4, Math.max(0, p * 4))
+  const base = Math.min(3, Math.floor(raw))
+  return raw >= 4 ? 4 : base + smooth((raw - base - 0.18) / 0.64)
+}
+/** luz dourada e luz gelo do fundo em cada estação (Desenho é a mais "fria", Prévia a mais acesa) */
+const STAGE_GLOW = [0.85, 0.62, 1.2, 1.1, 1]
+const STAGE_ICE = [0.45, 0.95, 0.5, 0.4, 0.6]
+const stageValue = (table: number[], s: number) => {
+  const i = Math.min(3, Math.floor(s))
+  return lerp(table[i], table[i + 1], s - i)
+}
+
 const POSES: Record<string, (o: Pose, c: PoseCtx) => void> = {
   // Topo: o cristal flutua na área do herói (acompanha o conteúdo) e se desfaz ao subir
   hero(o, c) {
@@ -465,8 +542,9 @@ const POSES: Record<string, (o: Pose, c: PoseCtx) => void> = {
     o.opacity = 0.5 * c.journey.vis
     o.density = c.wide ? 0.42 : 0.32
     o.size = 0.8
-    o.glow = 0.95
-    o.ice = 0.5
+    const s = journeyStage(c.p)
+    o.glow = stageValue(STAGE_GLOW, s)
+    o.ice = stageValue(STAGE_ICE, s)
     o.focus = c.journey.at
   },
   // Como funciona: anéis em órbita, como o "chão" da Órbita
@@ -729,6 +807,9 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
     ...shared,
     uShine: { value: -4 },
     uEdge: { value: new Color().setRGB(1, 0.72, 0.36) },
+    /** estação da jornada (0–4, contínua) e o quanto os acabamentos dela aparecem (0–1) */
+    uStage: { value: 0 },
+    uLook: { value: 0 },
   }
   // Sem passe de transmissão (que desenharia a cena duas vezes): o fundo é procedural, então o
   // próprio shader do cristal calcula o que estaria atrás dele, desviado pela curvatura.
@@ -754,7 +835,7 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec3 vObj;\nuniform float uThreshold;\nuniform float uShine;\nuniform vec3 uEdge;\nuniform vec2 uDrawRes;\n${DISSOLVE}\n${BACKDROP_FN}`,
+        `#include <common>\nvarying vec3 vObj;\nuniform float uThreshold;\nuniform float uShine;\nuniform vec3 uEdge;\nuniform vec2 uDrawRes;\nuniform float uStage;\nuniform float uLook;\nuniform float uTime;\n${DISSOLVE}\n${BACKDROP_FN}\n${JOURNEY_LOOKS}`,
       )
       .replace(
         '#include <clipping_planes_fragment>',
@@ -775,11 +856,39 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
         vec3 dcA = sRGBTransferEOTF(vec4(dcBackdrop(dcUv - dcOff), 1.0)).rgb;
         vec3 dcB = sRGBTransferEOTF(vec4(dcBackdrop(dcUv - dcOff * 1.35), 1.0)).rgb;
         vec3 dcBehind = vec3(dcA.r, mix(dcA.g, dcB.g, 0.5), dcB.b);
-        totalEmissiveRadiance += dcBehind * vColor.rgb * (1.0 - pow(1.0 - dcFacing, 3.0) * 0.85) * 1.35;
+        vec3 dcBody = dcBehind * vColor.rgb * (1.0 - pow(1.0 - dcFacing, 3.0) * 0.85) * 1.35;
         // luz interna leve (opala): o cristal lê como pérola, não como vidro escuro
-        totalEmissiveRadiance += vColor.rgb * (0.04 + 0.1 * dcFacing);
+        dcBody += vColor.rgb * (0.04 + 0.1 * dcFacing);
         float dcS = dot(vObj, normalize(vec3(1.0, 0.8, 0.3)));
-        totalEmissiveRadiance += vec3(1.0, 0.93, 0.8) * exp(-pow((dcS - uShine) * 2.4, 2.0)) * 0.6;`,
+        vec3 dcGlow = vec3(1.0, 0.93, 0.8) * exp(-pow((dcS - uShine) * 2.4, 2.0)) * 0.6;
+        // Jornada: o acabamento da estação; na troca, uma faixa dourada desce da coroa às raízes e,
+        // por onde passa, o dente já fica com o acabamento da próxima estação
+        if (uLook > 0.001) {
+          float dcH = clamp((vObj.y - uDissolveY.x) * uDissolveY.y, 0.0, 1.0);
+          float dcRim = pow(1.0 - dcFacing, 3.0);
+          float dcBase = min(floor(uStage), 3.0);
+          float dcF = uStage - dcBase;
+          DcLook dcL;
+          float dcBand = 0.0;
+          if (dcF < 0.0005) dcL = dcLook(dcBase, vObj, dcH, dcRim);
+          else if (dcF > 0.9995) dcL = dcLook(dcBase + 1.0, vObj, dcH, dcRim);
+          else {
+            float dcBp = 1.1 - 1.2 * dcF;
+            float dcPass = smoothstep(dcBp - 0.03, dcBp + 0.03, dcH);
+            DcLook dcL0 = dcLook(dcBase, vObj, dcH, dcRim);
+            DcLook dcL1 = dcLook(dcBase + 1.0, vObj, dcH, dcRim);
+            dcL.tint = mix(dcL0.tint, dcL1.tint, dcPass);
+            dcL.gain = mix(dcL0.gain, dcL1.gain, dcPass);
+            dcL.rough = mix(dcL0.rough, dcL1.rough, dcPass);
+            dcL.add = mix(dcL0.add, dcL1.add, dcPass);
+            float dcD = dcH - dcBp;
+            dcBand = (exp(-pow(dcD * 46.0, 2.0)) + exp(-pow(dcD * 13.0, 2.0)) * 0.3) * (0.75 + 0.5 * dcNoise(vObj * 34.0 + uTime * 2.0));
+          }
+          dcBody = mix(dcBody, dcBody * dcL.tint * dcL.gain, uLook);
+          roughnessFactor = mix(roughnessFactor, dcL.rough, uLook);
+          dcGlow += (dcL.add + vec3(1.0, 0.85, 0.55) * dcBand * 2.4) * uLook;
+        }
+        totalEmissiveRadiance += dcBody + dcGlow;`,
       )
   }
   const tooth = new Mesh(toothGeometry, crystal)
@@ -917,13 +1026,11 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
     el.removeEventListener('pointerleave', jLeave)
   }
 
+  /** último transform/opacity escrito em cada nome de estação */
+  const labelCache: { t: string; o: string }[] = []
   /** a órbita a cada quadro: posição/escala pelo espaço reservado, giro pela rolagem, nomes e mouse */
   function updateJourney(dt: number, jW: number) {
-    const p = A.jW > 0 ? A.story : B.story
-    // gira entre as estações e descansa um pouco em cada uma (dá tempo de ler a etapa)
-    const raw = Math.min(4, Math.max(0, p * 4))
-    const base = Math.min(3, Math.floor(raw))
-    const s = raw >= 4 ? 4 : base + smooth((raw - base - 0.18) / 0.64)
+    const s = journeyStage(A.jW > 0 ? A.story : B.story)
     jFrame.s = s
     const amount = smooth((jW - 0.05) / 0.8)
     const g = journey3d.group
@@ -952,8 +1059,12 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
       const front = smooth((depth - jFrame.z0 + jFrame.R * 0.4) / (jFrame.R * 0.8))
       const half = (journey?.labelW[k] ?? 86) / 2 + 6
       const lx = Math.min(Math.max(sx - jFrame.slotLeft, half), Math.max(half, (journey?.w ?? width) - half))
-      el.style.transform = `translate3d(${lx.toFixed(1)}px, ${(sy - jFrame.slotTop + rPx + 9).toFixed(1)}px, 0) translateX(-50%)`
-      el.style.opacity = (amount * (0.3 + 0.7 * front) * (k === jGest.idx ? 1 : 0.92)).toFixed(3)
+      // só escreve no DOM quando muda (parada na estação, nada é reescrito a cada quadro)
+      const c = (labelCache[k] ??= { t: '', o: '' })
+      const t = `translate3d(${lx.toFixed(1)}px, ${(sy - jFrame.slotTop + rPx + 9).toFixed(1)}px, 0) translateX(-50%)`
+      const o = (amount * (0.3 + 0.7 * front) * (k === jGest.idx ? 1 : 0.92)).toFixed(3)
+      if (t !== c.t) el.style.transform = c.t = t
+      if (o !== c.o) el.style.opacity = c.o = o
     }
     if (jGest.hover || Math.abs(s - Math.round(s)) > 0.001) {
       lastActive = performance.now()
@@ -1211,6 +1322,7 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
     footerRect = rectOf(document.querySelector<HTMLElement>('[data-scene-anchor="footer"]'))
     smile = measureSmile()
     journey = measureJourney()
+    labelCache.length = 0
     dirty = 3
     lastActive = performance.now()
   }
@@ -1621,7 +1733,12 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
     else if (journey3d.group.visible) {
       journey3d.group.visible = false
       for (const el of journey?.labels ?? []) el.style.opacity = '0'
+      for (const c of labelCache) if (c) c.o = '0'
     }
+    // o dente no centro da órbita veste o acabamento da estação (e troca quando a órbita passa)
+    const lookOn = showJourney ? smooth((jW - 0.1) / 0.8) : 0
+    toothUniforms.uLook.value = lookOn
+    toothUniforms.uStage.value = jFrame.s
 
     // --- dente: posição (âncoras do DOM), giro, arrasto, pulo
     resolveAnchor(A, y, ta)
@@ -1701,7 +1818,10 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
       lastActive = performance.now()
     }
 
-    const spin = lerp(A.spin, B.spin, mixT)
+    // na troca de estação o dente dá uma volta inteira enquanto a faixa dourada passa por ele
+    // (volta inteira: em cada estação ele descansa de frente, como antes)
+    const stageF = jFrame.s - Math.min(3, Math.floor(jFrame.s))
+    const spin = lerp(A.spin, B.spin, mixT) + (reduced ? 0 : lookOn * Math.PI * 2 * stageF)
     const scale = (pos.s / mesh.height) * (1 + bounce)
     const float = reduced ? 0 : Math.sin(time * 1.1) * 0.035 * pos.s
     pivot.position.set(pos.x, pos.y + float, 0)

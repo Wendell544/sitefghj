@@ -15,6 +15,8 @@ Site de luxo + agendamento online + painel administrativo da **Dental Clin**, cl
 
 ![A jornada do paciente numa órbita 3D — a rolagem traz cada etapa para a frente](docs/orbita.jpg)
 
+![O dente da jornada muda a cada estação — Escuta (marfim com ondas), Desenho (holograma azul-gelo), Prévia (pérola acesa), Arte (filigrana de ouro), Retorno (branco polido com brilhos)](docs/dente-jornada.jpg)
+
 | Agendamento (celular) | Painel — linha do tempo | Comanda impressa |
 | --- | --- | --- |
 | ![Agendamento](docs/agendamento.jpg) | ![Painel](docs/painel.jpg) | ![Comanda](docs/comanda.jpg) |
@@ -44,7 +46,11 @@ Site de luxo + agendamento online + painel administrativo da **Dental Clin**, cl
   (10 dentes) que vive a transformação ao rolar** — clareia, alinha, fecha os espaços e ganha brilho; arraste
   para girar, passe o mouse/dedo para levantar os dentes, toque para uma onda — → **a "Jornada" numa órbita 3D**: o dente de cristal se remonta no centro e 5
   estações giram em volta (a da vez vem para a frente, dourada; o caminho percorrido acende; clique numa
-  estação para ir até ela) → poeira calma → e,
+  estação para ir até ela) **e o dente muda a cada estação** — marfim com ondas de som na Escuta,
+  holograma azul-gelo com grade e varredura no Desenho, pérola acesa na Prévia, filigrana de ouro na
+  Arte, branco polido com brilhos no Retorno; na troca, uma faixa dourada desce da coroa às raízes
+  trocando o material e o dente dá uma volta inteira (sem 3D, o dente em vetor muda de cor) → poeira
+  calma → e,
   **no fim de toda página, as partículas voltam e o dente se remonta** sobre o letreiro
   "Dental Clin". O mouse (ou o dedo) abre caminho entre as partículas e uma luz suave segue o
   cursor — e o cristal refrata essa luz. Páginas internas abrem com uma nebulosa no canto.
@@ -54,8 +60,8 @@ Site de luxo + agendamento online + painel administrativo da **Dental Clin**, cl
   fica parada e os cartões deslizam de lado — o da vez no centro, os vizinhos dobrados em
   profundidade; arrastar com o mouse ou o dedo também avança), **transformação do sorriso fixa na tela** (manchas somem, dentes alinham, espaços
   fecham, brilho final — etapas clicáveis), antes/depois arrastável, **a jornada do paciente em
-  órbita** (Escuta → Desenho → Prévia → Arte → Retorno, que volta ao começo), apresentação do
-  Dr. Klefeson e perguntas frequentes.
+  órbita** (Escuta → Desenho → Prévia → Arte → Retorno, que volta ao começo — o dente do centro
+  muda de material a cada etapa), apresentação do Dr. Klefeson e perguntas frequentes.
 - **Tratamentos** — lista grande e interativa: no computador, uma prévia com a arte do tratamento
   segue o mouse; cada item abre com descrição, benefícios, indicação e botão de agendar
   (links `#tratamento` abrem o item certo). Faixa da parceria com o Hospital Geral da Paraíba.
@@ -76,7 +82,11 @@ Site de luxo + agendamento online + painel administrativo da **Dental Clin**, cl
   esconde ao descer e volta ao subir, menu em tela cheia no celular e rodapé com letreiro gigante.
 - **Desempenho**: só `transform`/`opacity` em movimento, nada de `backdrop-filter` nem desfoque
   animado, um único relógio (`gsap.ticker`) para tudo, animações contínuas só enquanto visíveis,
-  páginas carregadas sob demanda e tudo respeita "reduzir movimento". Sem depoimentos inventados.
+  páginas carregadas sob demanda e tudo respeita "reduzir movimento". Títulos letra por letra e
+  blocos que surgem rodam no compositor do navegador (Web Animations, sem JavaScript a cada quadro);
+  camada própria na placa de vídeo (`will-change`) só para o que está perto da tela; cabeçalho,
+  letreiro, trilho e contadores só mexem na página quando algo muda de fato; fontes pré-carregadas
+  e o 3D começa a baixar junto com a abertura — sem tirar nenhum efeito. Sem depoimentos inventados.
 - Identidade de luxo: azul-marinho `#0B0F1A`, dourado champanhe `#C9A86A`, branco perolado
   `#F5F1E8`, Cormorant Garamond + Manrope. 100% responsivo (prioridade celular).
 
@@ -111,8 +121,27 @@ Auth, RLS, Realtime) · deploy no GitHub Pages, Vercel ou Netlify.
 
 ### Desempenho (medido)
 
-Rolando a página inicial inteira num navegador sem placa de vídeo, com a CPU 4× mais lenta para
-simular aparelhos modestos (comparação com a versão anterior do site):
+**Ajuste de velocidade sem tirar nenhum efeito** — página inicial no celular, CPU 4× mais lenta,
+comparada com a versão imediatamente anterior:
+
+| Medida | Antes | Agora |
+| --- | --- | --- |
+| Fontes principais prontas | ~1,3 s | **~0,1 s** (pré-carregadas junto com o código) |
+| Elementos com camada permanente na placa de vídeo (`will-change`) | 40 | **3** (os outros só ganham camada perto da tela) |
+| Alterações de estilo durante uma rolagem completa | 4486 (7,1 por quadro) | **2870 (4,7 por quadro)** |
+| — só no cabeçalho | ~1200 | **36** |
+| — só nos cartões do trilho de tratamentos | ~1000 | **~190** |
+| Camadas compostas ao longo da página (média) | ~92 | **~75** |
+| JavaScript de animação nos quadros (rolagem completa) | ~2,0 s | **~1,6 s** (−20%) |
+| Montagem de camadas + pintura | ~1,7 s | **~1,4 s** (−17%) |
+
+Neste ambiente de testes não há placa de vídeo (o 3D é desenhado pela CPU), então a taxa de quadros
+fica presa à pintura em software e deu igual antes e depois (≈49–50 qps em 3 rolagens de cada). Por
+isso a tabela mede o trabalho que o navegador deixou de fazer; a diferença na fluidez aparece num
+aparelho com placa de vídeo, o que não dá para medir aqui.
+
+Na reforma do site — rolando a página inicial inteira num navegador sem placa de vídeo, com a CPU 4×
+mais lenta para simular aparelhos modestos (comparação com a versão anterior do site):
 
 | Perfil | Antes | Agora (dente em vetor) | Agora (dente 3D desenhado pela CPU) |
 | --- | --- | --- | --- |
@@ -133,7 +162,7 @@ desenhado pela placa de vídeo (custo mínimo); `?webgl=0` no endereço mostra a
 | Resolução | no máximo 1,25× (1× em aparelhos modestos); antisserrilhado só em telas comuns |
 | JavaScript por quadro | menos de 1 ms (só uniforms; posições das seções ficam em cache, medidas sem depender de animações) |
 | Parado | a animação ambiente desenha a 30 qps (rolou, mexeu o mouse ou tocou → volta a 60) |
-| Carregamento | 142 KB (gzip) **depois** do conteúdo, quando o navegador fica ocioso — o texto nunca espera o 3D |
+| Carregamento | 158 KB (gzip), em paralelo: com a apresentação de abertura começa junto com a página; sem ela, quando o navegador fica ocioso — o texto nunca espera o 3D |
 
 - Para quando a aba fica oculta, quando uma seção clara cobre a tela inteira e com o menu aberto.
 - **Regulador de desempenho**: abaixo de ~48 qps reduz a resolução e as partículas, depois os

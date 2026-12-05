@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { gsap, useGSAP, prefersReducedMotion } from '@/site/motion/gsap'
 import { Counter, Reveal, SplitReveal } from '@/site/motion/reveal'
 import { HeroTooth } from '@/site/scene/HeroTooth'
+import { useLive } from '@/site/motion/live'
 import { Button } from '@/site/ui/Button'
 import { WhatsAppIcon } from '@/components/brand/icons'
 import { CLINIC } from '@/lib/clinic'
@@ -15,6 +16,7 @@ import { clinicWhatsAppUrl } from '@/lib/whatsapp'
 export function Hero() {
   const ref = useRef<HTMLElement>(null)
   const [touched, setTouched] = useState(false)
+  useLive(ref)
 
   useGSAP(
     () => {
@@ -37,7 +39,7 @@ export function Hero() {
 
       <div className="site-container grid min-h-svh grid-rows-[1fr_auto] pb-8 pt-24 sm:pt-32 lg:pb-10 lg:pt-28">
         <div className="hero-grid relative">
-          <div data-hero-copy className="relative z-10 will-change-transform [grid-area:top] lg:self-end">
+          <div data-hero-copy className="relative z-10 [grid-area:top] lg:self-end">
             <Reveal trigger="enter" y={16} delay={0.05} className="flex items-center gap-4">
               <span aria-hidden className="h-px w-10 bg-gold" />
               <span className="label-caps text-[0.62rem] text-gold sm:text-[0.7rem]">
@@ -65,7 +67,7 @@ export function Hero() {
             </p>
           </div>
 
-          <div data-hero-copy className="relative z-10 will-change-transform [grid-area:bottom] lg:self-start">
+          <div data-hero-copy className="relative z-10 [grid-area:bottom] lg:self-start">
             <Reveal trigger="enter" delay={0.55} y={24} className="max-w-xl lg:mt-9">
               <p className="text-[0.98rem] leading-relaxed text-pearl/70 sm:text-lg">
                 Lentes de contato dental, facetas, clareamento e reabilitações planejadas nos mínimos detalhes pelo{' '}

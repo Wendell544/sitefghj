@@ -59,6 +59,14 @@
     padding-bottom: 0.12em;
     margin-bottom: -0.12em;
   }
+  /* SplitReveal: as letras esperam abaixo da máscara, levemente giradas a partir do pé, até a
+     entrada começar */
+  .split-char {
+    transform-origin: 0% 100%;
+  }
+  [data-split="hidden"] .split-char {
+    transform: translate(0, 118%) rotate(7deg);
+  }
 
   /* ---------------- Rolagem suave (Lenis) ---------------- */
   html.lenis,
@@ -188,7 +196,7 @@
   .tilt-glare.is-on {
     opacity: 1;
   }
-  .tilt-glare {
+  .tilt-glare.is-on {
     will-change: transform, opacity;
   }
   .value-card .tilt-glare {
@@ -685,11 +693,14 @@
   .marquee__track {
     display: flex;
     width: max-content;
+  }
+  /* camada própria só enquanto o letreiro está perto da tela (data-live) */
+  .marquee[data-live] .marquee__track {
     will-change: transform;
   }
   /* a curva do letreiro (só no computador) move cada palavra: cada uma na sua camada */
   @media (hover: hover) and (pointer: fine) {
-    .marquee [data-mq-item] {
+    .marquee[data-live] [data-mq-item] {
       will-change: transform;
     }
   }
@@ -724,13 +735,16 @@
   .treat-rail.is-rail .treat-rail__card {
     flex: none;
     width: min(72vw, 62rem);
-    /* camadas próprias: girar/escurecer/deslocar sem repintar o cartão a cada quadro */
+  }
+  /* camadas próprias (só enquanto o trilho está perto da tela): girar/escurecer/deslocar sem
+     repintar o cartão a cada quadro */
+  .treat-rail.is-rail[data-live] .treat-rail__card {
     will-change: transform;
   }
-  .treat-rail.is-rail [data-card-art] {
+  .treat-rail.is-rail[data-live] [data-card-art] {
     will-change: transform;
   }
-  .treat-rail.is-rail [data-card-shade] {
+  .treat-rail.is-rail[data-live] [data-card-shade] {
     will-change: opacity;
   }
   @media (max-width: 1023px) {
@@ -785,6 +799,10 @@
       radial-gradient(55% 50% at 74% 44%, rgb(201 168 106 / 0.12), transparent 70%),
       radial-gradient(45% 40% at 8% 92%, rgb(37 47 71 / 0.7), transparent 70%),
       var(--navy-900);
+  }
+  /* o texto do topo sobe e esmaece ao rolar: camada própria só com o topo perto da tela */
+  [data-live] [data-hero-copy] {
+    will-change: transform;
   }
   .hero-title {
     font-family: var(--font-display);

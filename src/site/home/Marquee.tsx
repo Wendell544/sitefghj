@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { gsap, ScrollTrigger, useGSAP, hasFinePointer, prefersReducedMotion } from '@/site/motion/gsap'
+import { useLive } from '@/site/motion/live'
 
 const WORDS = ['Lentes de contato dental', 'Facetas em resina', 'Clareamento', 'Implantes', 'Ortodontia', 'Restaurações']
 
@@ -18,6 +19,7 @@ function Sparkle() {
  */
 export function Marquee() {
   const ref = useRef<HTMLElement>(null)
+  useLive(ref)
 
   useGSAP(
     () => {
@@ -27,9 +29,15 @@ export function Marquee() {
       let direction = -1
       let boost = 0
       let half = track.scrollWidth / 2
-      const setX = gsap.quickSetter(track, 'x', 'px')
-      const setSkew = gsap.quickSetter(track, 'skewX', 'deg')
+      // posição + inclinação numa única escrita por quadro (e nenhuma se nada mudou)
       let skew = 0
+      let lastTransform = ''
+      const place = () => {
+        const t = `translate3d(${x.toFixed(2)}px, 0, 0) skewX(${skew.toFixed(3)}deg)`
+        if (t === lastTransform) return
+        lastTransform = t
+        track.style.transform = t
+      }
 
       // Curva: cada palavra desce/sobe numa parábola (posição na tela²) e gira pela tangente.
       // Só no computador; no celular o letreiro apenas acelera (mais leve).
@@ -53,9 +61,8 @@ export function Marquee() {
         x += direction * (70 + boost) * dt
         if (x <= -half) x += half
         if (x > 0) x -= half
-        setX(x)
         skew += (Math.max(-4, Math.min(4, -direction * boost * 0.008)) - skew) * Math.min(1, dt * 8)
-        setSkew(skew)
+        place()
         // descendo (direction -1) → sorriso: as pontas sobem
         const target = Math.max(-1, Math.min(1, boost / 600)) * (direction === -1 ? -1 : 1) * Math.min(90, viewW * 0.07)
         bend += (target - bend) * Math.min(1, dt * 6)

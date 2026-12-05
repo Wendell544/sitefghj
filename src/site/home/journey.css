@@ -165,6 +165,29 @@
     height: auto;
     translate: -50% -58%;
     color: var(--gold);
+    transition:
+      color 0.8s,
+      filter 0.8s;
+  }
+  /* o dente desenhado também troca de acabamento a cada estação (como o de cristal no 3D) */
+  .journey__orbit[data-stage="0"] .journey__svg-tooth {
+    color: #e6d6b8;
+  }
+  .journey__orbit[data-stage="1"] .journey__svg-tooth {
+    color: #a6d3f2;
+    filter: drop-shadow(0 0 6px rgb(166 211 242 / 0.55));
+  }
+  .journey__orbit[data-stage="2"] .journey__svg-tooth {
+    color: var(--pearl);
+    filter: drop-shadow(0 0 10px rgb(245 241 232 / 0.55));
+  }
+  .journey__orbit[data-stage="3"] .journey__svg-tooth {
+    color: var(--gold-light);
+    filter: drop-shadow(0 0 8px rgb(201 168 106 / 0.6));
+  }
+  .journey__orbit[data-stage="4"] .journey__svg-tooth {
+    color: #fff;
+    filter: drop-shadow(0 0 12px rgb(255 255 255 / 0.45));
   }
   /* nomes das estações: posicionados pela cena 3D a cada quadro */
   .journey__label {
@@ -181,8 +204,11 @@
     color: rgb(245 241 232 / 0.85);
     pointer-events: none;
     opacity: 0;
-    will-change: transform, opacity;
     transition: color 0.4s;
+  }
+  /* os rótulos acompanham o 3D a cada quadro: camada própria só com a seção perto da tela */
+  .journey[data-live] .journey__label {
+    will-change: transform, opacity;
   }
   .journey__label-num {
     font-size: 0.58rem;

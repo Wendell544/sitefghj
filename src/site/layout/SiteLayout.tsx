@@ -11,6 +11,7 @@ import { INTRO_KEY, Preloader } from '@/site/layout/Preloader'
 import { loadToothMesh } from '@/site/webgl/load-mesh'
 import { ToothLine } from '@/site/ui/ToothLine'
 import { SceneLayer } from '@/site/scene/SceneLayer'
+import { webglDisabled } from '@/site/scene/store'
 import { MotionEnhancer } from '@/site/motion/Enhance'
 
 /** A apresentação só toca na 1ª visita da sessão, na página inicial e sem "reduzir movimento" */
@@ -25,7 +26,12 @@ function shouldPlayIntro(pathname: string) {
 
 export function SiteLayout() {
   const { pathname } = useLocation()
-  const [playIntro] = useState(() => shouldPlayIntro(pathname))
+  const [playIntro] = useState(() => {
+    const play = shouldPlayIntro(pathname)
+    // a apresentação é feita pela cena 3D: o 3D começa a baixar já, enquanto a página monta
+    if (play && !webglDisabled()) void import('@/site/scene/engine').catch(() => undefined)
+    return play
+  })
 
   // Recalcula as animações de rolagem quando a fonte termina de carregar
   useEffect(() => {

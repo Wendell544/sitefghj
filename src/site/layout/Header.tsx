@@ -48,9 +48,20 @@ export function Header() {
   useGSAP(
     () => {
       const header = ref.current!
-      const show = gsap.quickTo(header, 'yPercent', { duration: 0.6, ease: 'power3.out' })
+      const quick = gsap.quickTo(header, 'yPercent', { duration: 0.6, ease: 'power3.out' })
+      // só mexe no cabeçalho quando o estado muda (a rolagem chama isto a cada quadro)
+      let target = 0
+      const show = (to: number) => {
+        if (to === target) return
+        target = to
+        quick(to)
+      }
+      let scrolled = ''
       const mark = (y: number) => {
-        header.dataset.scrolled = y > 40 ? 'true' : 'false'
+        const next = y > 40 ? 'true' : 'false'
+        if (next === scrolled) return
+        scrolled = next
+        header.dataset.scrolled = next
       }
       ScrollTrigger.create({
         start: 0,

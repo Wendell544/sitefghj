@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
 import { useGSAP, ScrollTrigger } from '@/site/motion/gsap'
 import { useSmoothScroll } from '@/site/motion/SmoothScroll'
+import { useLive } from '@/site/motion/live'
 import { ToothLine } from '@/site/ui/ToothLine'
 import { cn } from '@/lib/utils'
 import './journey.css'
@@ -35,6 +36,7 @@ function flatPoint(k: number, active: number) {
  */
 export function Orbit() {
   const ref = useRef<HTMLElement>(null)
+  useLive(ref)
   const barRef = useRef<HTMLDivElement>(null)
   const stRef = useRef<ScrollTrigger | null>(null)
   const activeRef = useRef(0)
@@ -132,7 +134,7 @@ export function Orbit() {
 
           <div className="journey__stage">
             {/* espaço da órbita 3D (a cena desenha aqui dentro e recebe os gestos) */}
-            <div data-scene-anchor="journey" data-cursor="Tocar" aria-hidden="true" className="journey__orbit">
+            <div data-scene-anchor="journey" data-cursor="Tocar" data-stage={active} aria-hidden="true" className="journey__orbit">
               <svg className="journey__svg" viewBox="0 0 600 410" focusable="false">
                 <ellipse cx="300" cy="205" rx="250" ry="118" fill="none" stroke="currentColor" strokeOpacity=".18" />
                 {STAGES.map((s, k) => {

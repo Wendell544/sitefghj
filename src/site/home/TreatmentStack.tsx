@@ -1,7 +1,8 @@
 import { useRef } from 'react'
 import { gsap, useGSAP, hasFinePointer, prefersReducedMotion } from '@/site/motion/gsap'
 import { useSmoothScroll } from '@/site/motion/SmoothScroll'
-import { Reveal, SplitReveal } from '@/site/motion/reveal'
+import { watchLive } from '@/site/motion/live'
+import { Reveal, SplitReveal, revealOnView } from '@/site/motion/reveal'
 import { SiteLink } from '@/site/motion/PageTransition'
 import { Button } from '@/site/ui/Button'
 import { TreatmentArt } from '@/site/ui/TreatmentArt'
@@ -30,18 +31,35 @@ export function TreatmentStack() {
       const n = cards.length
       const fine = hasFinePointer()
       rail.classList.add('is-rail')
+      const unlive = watchLive(rail)
 
       const shades = cards.map((c) => c.querySelector<HTMLElement>('[data-card-shade]')!)
       const arts = cards.map((c) => c.querySelector<HTMLElement>('[data-card-art]')!)
+      // cada valor só é escrito quando muda: os cartões longe do centro ficam parados (valores no
+      // limite) e não custam nada a cada quadro
+      const changed = (setter: unknown) => {
+        const fn = setter as (v: number) => void
+        let last = NaN
+        return (v: number) => {
+          const r = Math.round(v * 1000) / 1000
+          if (r === last) return
+          last = r
+          fn(r)
+        }
+      }
       const set = {
-        rot: cards.map((c) => gsap.quickSetter(c, 'rotationY', 'deg')),
-        scale: cards.map((c) => gsap.quickSetter(c, 'scale')),
-        z: cards.map((c) => gsap.quickSetter(c, 'z', 'px')),
-        shade: shades.map((s) => gsap.quickSetter(s, 'opacity')),
-        art: arts.map((a) => gsap.quickSetter(a, 'x', 'px')),
+        shade: shades.map((s) => changed(gsap.quickSetter(s, 'opacity'))),
+        art: arts.map((a) => changed(gsap.quickSetter(a, 'x', 'px'))),
+      }
+      // giro + profundidade + escala do cartão numa única escrita (e nenhuma se nada mudou)
+      const cardTf = cards.map(() => '')
+      const place = (i: number, rot: number, z: number, scale: number) => {
+        const tf = `perspective(1400px) translate3d(0px, 0px, ${z.toFixed(2)}px) rotateY(${rot.toFixed(3)}deg) scale(${scale.toFixed(4)})`
+        if (tf === cardTf[i]) return
+        cardTf[i] = tf
+        cards[i].style.transform = tf
       }
       const origin: number[] = cards.map(() => 0)
-      gsap.set(cards, { transformPerspective: 1400 })
 
       // Medidas em cache (só no início e quando o layout muda)
       let offs: number[] = []
@@ -79,9 +97,7 @@ export function TreatmentStack() {
             origin[i] = side
             cards[i].style.transformOrigin = side < 0 ? '100% 50%' : '0% 50%'
           }
-          set.rot[i](side * (22 * soft + 8 * Math.max(0, m - 1)))
-          set.scale[i](1 - soft * 0.08)
-          set.z[i](-m * 80)
+          place(i, side * (22 * soft + 8 * Math.max(0, m - 1)), -m * 80, 1 - soft * 0.08)
           set.shade[i](soft * 0.42)
           set.art[i](-a * artShift)
         }
@@ -142,15 +158,8 @@ export function TreatmentStack() {
       window.addEventListener('touchend', onTouchEnd, { passive: true })
       window.addEventListener('touchcancel', onTouchEnd, { passive: true })
 
-      // Entrada: os cartões sobem quando o trilho aparece
-      gsap.from(cards, {
-        yPercent: 14,
-        opacity: 0,
-        duration: 1.2,
-        stagger: 0.08,
-        ease: 'expo.out',
-        scrollTrigger: { trigger: rail, start: 'top 85%', once: true },
-      })
+      // Entrada: os cartões sobem quando o trilho aparece (no compositor; `translate` soma com o giro)
+      const unreveal = revealOnView(rail, cards, { from: { opacity: 0, translate: '0 14%' }, duration: 1.2, stagger: 0.08, line: 0.85 })
 
       // Teclado: focar um botão de um cartão fora da tela rola até ele
       const onFocus = (e: FocusEvent) => {
@@ -234,6 +243,12 @@ export function TreatmentStack() {
         window.removeEventListener('touchend', onTouchEnd)
         window.removeEventListener('touchcancel', onTouchEnd)
         window.clearTimeout(snapTimer)
+        unlive()
+        unreveal()
+        cards.forEach((c) => {
+          c.style.transform = ''
+          c.style.transformOrigin = ''
+        })
         rail.classList.remove('is-rail', 'is-dragging')
       }
     },
