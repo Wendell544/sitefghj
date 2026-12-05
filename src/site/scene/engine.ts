@@ -300,6 +300,34 @@ const AT = {
   introFocusWide: uv(0.84, 0.2),
   introFocusTall: uv(0.8, 0.15),
   footer: uv(0.5, 0.5),
+  /** apresentação de abertura: onde o dente se forma (centro, um pouco acima do meio) */
+  opening: uv(0.5, 0.375),
+}
+
+/**
+ * Apresentação de abertura (k: 0 → 1 ao longo de ~3,4 s): a poeira surge como uma nebulosa redonda
+ * e se fecha num halo em volta do centro; o cristal se forma ali com bordas douradas, girando até se
+ * encaixar. A posição/tamanho do dente vêm à parte (centro da tela).
+ */
+function fillIntroPose(o: Pose, k: number) {
+  resetPose(o)
+  o.anchor = 5
+  // começa além de "todo desfeito" (nenhum grão preso nas pontas da raiz) e se remonta entre 30% e 75%
+  o.dissolve = 1 - smooth((k - 0.3) / 0.45) + 0.3 * (1 - smooth(k / 0.3))
+  // nebulosa ("explosão" bem aberta, mais densa no meio, bordas suaves) que se fecha em volta do
+  // centro enquanto o dente a absorve; só no fim os grãos que sobram viram o halo — antes disso o
+  // halo (um cilindro) com todos os grãos soltos pareceria uma caixa
+  const h = smooth((k - 0.5) / 0.32)
+  setW(o, 1 - h, 0, 0, 0, h)
+  o.scale = 1.05 - 0.42 * smooth((k - 0.04) / 0.62)
+  o.density = 1
+  o.opacity = smooth(k / 0.12)
+  o.size = 1.1
+  o.spin = (1 - smooth((k - 0.2) / 0.7)) * 3.2
+  o.glow = 1.15
+  o.ice = 0.9
+  o.focus = null
+  o.at = AT.opening
 }
 
 const blankPose = (): Pose => ({
@@ -522,6 +550,38 @@ function resetPose(o: Pose) {
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
+const easeInOutCubic = (x: number) => {
+  const t = Math.min(1, Math.max(0, x))
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
+}
+
+/** out = mistura de a e b (t) — `out.at` precisa ser um vetor próprio (não uma constante AT) */
+function lerpPose(out: Pose, a: Pose, b: Pose, t: number) {
+  out.anchor = t < 0.5 ? a.anchor : b.anchor
+  out.dissolve = lerp(a.dissolve, b.dissolve, t)
+  for (let i = 0; i < 5; i++) out.w[i] = lerp(a.w[i], b.w[i], t)
+  out.align = lerp(a.align, b.align, t)
+  out.archYaw = lerp(a.archYaw, b.archYaw, t)
+  out.spin = lerp(a.spin, b.spin, t)
+  out.toothScale = lerp(a.toothScale, b.toothScale, t)
+  out.opacity = lerp(a.opacity, b.opacity, t)
+  out.size = lerp(a.size, b.size, t)
+  out.density = lerp(a.density, b.density, t)
+  out.at[0] = lerp(a.at[0], b.at[0], t)
+  out.at[1] = lerp(a.at[1], b.at[1], t)
+  out.scale = lerp(a.scale, b.scale, t)
+  for (let i = 0; i < 3; i++) out.base[i] = lerp(a.base[i], b.base[i], t)
+  out.glow = lerp(a.glow, b.glow, t)
+  out.ice = lerp(a.ice, b.ice, t)
+  out.focus = t < 0.5 ? a.focus : b.focus
+  out.archW = lerp(a.archW, b.archW, t)
+  out.jW = lerp(a.jW, b.jW, t)
+  out.rings = lerp(a.rings, b.rings, t)
+  out.story = t < 0.5 ? a.story : b.story
+}
+function copyPose(out: Pose, a: Pose) {
+  lerpPose(out, a, a, 0)
+}
 const damp = (current: number, target: number, lambda: number, dt: number) => current + (target - current) * (1 - Math.exp(-lambda * dt))
 const easeOutCubic = (t: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3)
 
@@ -1302,6 +1362,16 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
   let shineT = 1
   let nextShine = 4
   let appearT = reduced ? 1 : -1
+  // apresentação de abertura: a mesma cena faz o "filme" de entrada e depois devolve o dente ao topo
+  const INTRO_DUR = 3.4
+  const REVEAL_DUR = 1.35
+  const introS = { on: false, start: 0, revealAt: 0, amt: 0, k: 0, k0: 0, shone: false }
+  const introBlend = blankPose()
+  introBlend.at = [0.5, 0.5]
+  const introPose = blankPose()
+  // vetores próprios: misturar poses nunca pode escrever nas constantes AT (compartilhadas)
+  const introAtA: UV = [0.5, 0.5]
+  const introAtB: UV = [0.5, 0.5]
   const pos = { x: 0, y: 0, s: 1 }
   const ta = { x: 0, y: 0, h: 1 }
   const tb = { x: 0, y: 0, h: 1 }
@@ -1561,6 +1631,50 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
     pos.y = lerp(ta.y, tb.y, mixT)
     pos.s = lerp(ta.h, tb.h, mixT)
 
+    // --- apresentação de abertura: a cena vira o "filme" e depois devolve o dente ao lugar dele
+    if (introS.on) {
+      const now = performance.now()
+      let k = (now - introS.start) / 1000 / INTRO_DUR
+      if (introS.revealAt) {
+        const r = (now - introS.revealAt) / 1000 / REVEAL_DUR
+        introS.amt = 1 - easeInOutCubic(r)
+        // pulou no meio: o filme acelera de onde estava até o fim (sem saltar), enquanto a página entra
+        k = Math.max(k, introS.k0 + (1 - introS.k0) * smooth(r * 1.4))
+        if (r >= 1) {
+          introS.on = false
+          introS.amt = 0
+        }
+      }
+      k = Math.min(1, Math.max(0, k))
+      introS.k = k
+      if (!introS.shone && k > 0.78) {
+        introS.shone = true
+        startShine()
+      }
+      const amt = introS.amt
+      pos.x = lerp(pos.x, worldX(0.5), amt)
+      pos.y = lerp(pos.y, worldY(touch ? 0.37 : 0.38), amt)
+      pos.s = lerp(pos.s, halfH * 2 * (touch ? 0.34 : 0.44), amt)
+      // capítulo atual (já misturado) → A · filme de abertura → B
+      lerpPose(introBlend, A, B, mixT)
+      A.at = introAtA
+      copyPose(A, introBlend)
+      fillIntroPose(introPose, k)
+      B.at = introAtB
+      copyPose(B, introPose)
+      mixT = amt
+      // câmera chega mais perto devagar (como num filme) e volta ao normal ao revelar o site
+      camera.position.z = 9 + 4.2 * (1 - smooth(k / 0.75)) * amt
+      camera.lookAt(0, 0, 0)
+      camera.updateMatrixWorld()
+      dirty = 2
+      lastActive = now
+    } else if (camera.position.z !== 9) {
+      camera.position.z = 9
+      camera.lookAt(0, 0, 0)
+      camera.updateMatrixWorld()
+    }
+
     if (!dragging) {
       yawVel = damp(yawVel, idleSpin, 1.4, dt)
       yaw += yawVel * dt
@@ -1649,7 +1763,7 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
 
     // --- desenha (só se algo aparece: seções pérola que cobrem a tela inteira, ou o menu
     // aberto no celular, escondem a cena)
-    if (isCovered(y) || document.documentElement.classList.contains('scroll-locked')) return
+    if (!introS.on && (isCovered(y) || document.documentElement.classList.contains('scroll-locked'))) return
     if (reduced && dirty <= 0 && !dragging && Math.abs(yawVel) < 0.001) return
     // parado (sem rolar, mexer o mouse ou tocar) a animação ambiente roda a 30 qps
     if (!reduced && !dragging && performance.now() - lastActive > 1200 && (parity++ & 1)) return
@@ -1735,7 +1849,22 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
   return {
     ready,
     appear: () => {
+      // durante a apresentação quem monta o dente é ela
+      if (introS.on || introS.start) return
       if (appearT < 0) appearT = 0
+    },
+    intro: (mode) => {
+      const now = performance.now()
+      if (mode === 'show' && !introS.on && !introS.start) {
+        introS.on = true
+        introS.start = now
+        introS.amt = 1
+        appearT = 1
+        lastActive = now
+      } else if (mode === 'reveal' && introS.on && !introS.revealAt) {
+        introS.revealAt = now
+        introS.k0 = introS.k
+      }
     },
     refresh: queueMeasure,
     enableTilt: () => {

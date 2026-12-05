@@ -20,7 +20,7 @@ function hasWebGL2() {
  * A cena 3D única do site, fixa atrás de todo o conteúdo (nunca na frente de botões ou textos).
  * Só é baixada depois que a página apareceu e o navegador ficou ocioso — o texto nunca espera o 3D.
  */
-export function SceneLayer() {
+export function SceneLayer({ eager = false }: { eager?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const engineRef = useRef<SceneEngine | null>(null)
   const entered = usePageEntered()
@@ -28,21 +28,26 @@ export function SceneLayer() {
   const scroll = useSmoothScroll()
   const [boot, setBoot] = useState(false)
 
-  // 1) Espera a página entrar e o navegador ficar livre
+  // 1) Espera a página entrar e o navegador ficar livre — ou, com a apresentação de abertura (que é
+  //    feita pela própria cena), começa já: o texto da apresentação aparece enquanto o 3D carrega
   useEffect(() => {
-    if (!entered || boot) return
+    if ((!entered && !eager) || boot) return
     if (webglDisabled() || !hasWebGL2()) {
       sceneStore.set('fallback')
       return
     }
     const run = () => setBoot(true)
+    if (eager) {
+      const id = requestAnimationFrame(run)
+      return () => cancelAnimationFrame(id)
+    }
     if ('requestIdleCallback' in window) {
       const id = window.requestIdleCallback(run, { timeout: 1500 })
       return () => window.cancelIdleCallback(id)
     }
     const id = setTimeout(run, 500)
     return () => clearTimeout(id)
-  }, [entered, boot])
+  }, [entered, boot, eager])
 
   // 2) Baixa o Three.js + a malha do dente (já gerada num Worker) e liga a cena — uma vez só
   useEffect(() => {

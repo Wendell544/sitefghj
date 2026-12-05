@@ -45,7 +45,7 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       // a cena 3D (Three.js) é um pedaço próprio, baixado só depois do conteúdo — o aviso de 500 kB não se aplica
-      chunkSizeWarningLimit: 600,
+      chunkSizeWarningLimit: 650,
       rolldownOptions: {
         output: {
           // Bibliotecas em pacotes separados: mudam pouco, ficam em cache entre as publicações

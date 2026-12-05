@@ -35,7 +35,7 @@ export function SiteLayout() {
   return (
     <SmoothScrollProvider>
       <TransitionProvider initialEntered={!playIntro}>
-        <SceneLayer />
+        <SceneLayer eager={playIntro} />
         <a
           href="#conteudo"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[110] focus:rounded-full focus:bg-gold focus:px-5 focus:py-2 focus:text-navy"

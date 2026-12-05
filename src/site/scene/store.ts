@@ -16,6 +16,8 @@ export type SceneControls = {
   enableTilt: () => void
   /** Remede capítulos e âncoras (troca de página, conteúdo que mudou de altura) */
   refresh: () => void
+  /** Apresentação de abertura: 'show' começa o filme no centro · 'reveal' devolve o dente ao topo */
+  intro?: (mode: 'show' | 'reveal') => void
 }
 
 let status: SceneStatus = 'loading'

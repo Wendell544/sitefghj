@@ -3,6 +3,8 @@
 Site de luxo + agendamento online + painel administrativo da **Dental Clin**, clínica do
 **Dr. Klefeson de Oliveira** em **Catolé do Rocha – PB**.
 
+![Apresentação de abertura em 3D — nebulosa → o dente de cristal se condensa → a marca](docs/abertura.jpg)
+
 ![Página inicial — dente de cristal em 3D (cena única atrás do site)](docs/home.jpg)
 
 ![Arcada 3D de porcelana que se transforma com a rolagem (antes → depois)](docs/arcada.jpg)
@@ -21,9 +23,16 @@ Site de luxo + agendamento online + painel administrativo da **Dental Clin**, cl
 
 **Site (público) — refeito do zero: interativo de verdade e leve**
 
-- **Apresentação de abertura** (celular e PC): contador 000 → 100, dente desenhado em traço
-  dourado, letras da marca subindo e uma cortina que revela o site. Espera de verdade as fontes e o
-  dente 3D ficarem prontos (com limite de tempo), toca uma vez por visita e pode ser pulada.
+- **Apresentação de abertura em 3D** (celular e PC; 1ª visita da sessão, na página inicial): é a
+  própria cena 3D do site que faz o "filme" — a poeira surge como uma nebulosa perolada que se fecha
+  em volta do centro, o **dente de cristal se condensa a partir dela** (raízes douradas primeiro),
+  girando até se encaixar enquanto a câmera se aproxima e um brilho o atravessa; as letras
+  "Dental Clin" sobem, uma linha dourada se estende e o lugar aparece. Na saída, o dente desliza
+  para o topo do site e a página surge por baixo. Sem vídeo nem segunda cena: 3 chamadas de desenho
+  (~25 mil triângulos) e o 3D começa a carregar junto com a página. O contador 000 → 100 acompanha
+  o carregamento real (fontes + dente); sem WebGL, ou se o 3D demorar, entra a versão desenhada
+  (dente em traço dourado e cortina). Pode ser pulada a qualquer momento (botão, toque,
+  Esc/Enter/Espaço — o filme acelera até o fim, sem saltos) e não toca com "reduzir movimento".
 - **Uma única cena 3D (Three.js) fixa atrás do site inteiro** — nunca na frente de botões ou
   textos. Um **dente de cristal** perolado com raízes douradas (refração do fundo calculada no
   próprio shader, reflexo suave, leve iridescência; iluminação de estúdio feita com *lightformers*
