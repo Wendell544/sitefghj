@@ -71,6 +71,8 @@ export function SmileStory() {
           // computador: a rolagem suave (Lenis) já amacia; celular: um respiro curto
           scrub: hasFinePointer() ? true : 0.35,
           invalidateOnRefresh: true,
+          // enquanto a seção está presa na tela, o botão do WhatsApp (celular) sai da frente do texto
+          onToggle: (self) => document.documentElement.classList.toggle('stage-active', self.isActive && sticky()),
           onUpdate(self) {
             barRef.current!.style.transform = `scaleX(${self.progress})`
             const index = STARTS.reduce((acc, start, i) => (self.progress >= start ? i : acc), 0)
@@ -89,6 +91,7 @@ export function SmileStory() {
         .fromTo(sparks, { opacity: 0, scale: 0, transformOrigin: '50% 50%' }, { opacity: 1, scale: 1, duration: 0.06, stagger: 0.025, ease: 'back.out(2)' }, 0.86)
         .to({}, { duration: 0.06 })
       triggerRef.current = tl.scrollTrigger ?? null
+      return () => document.documentElement.classList.remove('stage-active')
     },
     { scope: ref },
   )
@@ -139,10 +142,11 @@ export function SmileStory() {
             </ol>
           </div>
 
-          {/* coluna do sorriso: ilustração, espaço da arcada 3D (a cena desenha dentro dele) e andamento */}
+          {/* coluna do sorriso: ilustração (sem 3D) ou arcada de porcelana 3D (a cena desenha dentro do
+              espaço reservado, que também recebe os gestos: arrastar gira, tocar faz uma onda) e andamento */}
           <div data-scene-anchor="smile" className="story__stage">
             <SmileMorph className="story__smile" />
-            <div data-scene-anchor="arch" aria-hidden className="story-arch" />
+            <div data-scene-anchor="arch" data-cursor="Arraste" aria-hidden className="story-arch" />
             <div className="story__meter">
               <div className="flex items-center justify-between text-[0.62rem]">
                 <span className="label-caps text-pearl/50">Antes</span>

@@ -51,7 +51,7 @@ export function ResultsShowcase() {
             <p className="mt-3 font-display text-[clamp(1.9rem,2.6vw,2.6rem)] leading-tight">{item.title}</p>
             <p className="mt-2 text-navy-900/60">{item.description}</p>
             <div
-              className="no-scrollbar -mx-[var(--site-pad)] mt-7 flex gap-2 overflow-x-auto px-[var(--site-pad)] lg:mx-0 lg:flex-wrap lg:px-0"
+              className="mt-7 flex flex-wrap gap-2"
               role="tablist"
               aria-label="Casos"
             >

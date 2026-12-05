@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type CSSProperties } from 'react'
 import { useSmoothScroll } from '@/site/motion/SmoothScroll'
+import { ScrollTrigger } from '@/site/motion/gsap'
 // O mesmo componente independente de /orbita (zero dependências), só com o conteúdo da clínica
 import '../../../orbita/orbita.css'
 import './orbit-clinic.css'
@@ -38,6 +39,21 @@ export function Orbit() {
 
   // Liga a Órbita; os cliques usam a mesma rolagem suave do site
   useEffect(() => mount(ref.current, (y) => scroll.scrollTo(y)), [scroll])
+
+  // Enquanto a seção está presa na tela, o botão do WhatsApp (celular) sai da frente dos cartões
+  useEffect(() => {
+    const root = document.documentElement
+    const st = ScrollTrigger.create({
+      trigger: ref.current,
+      start: 'top top',
+      end: 'bottom bottom',
+      onToggle: (self) => root.classList.toggle('stage-active', self.isActive),
+    })
+    return () => {
+      st.kill()
+      root.classList.remove('stage-active')
+    }
+  }, [])
 
   return (
     <section ref={ref} data-scene="orbit" className="orbita orbita--clinic is-live" aria-labelledby={id('t')} style={PARAMS}>

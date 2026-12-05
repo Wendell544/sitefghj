@@ -58,3 +58,34 @@ html[data-scene="ready"] .footer-stage {
     height: clamp(13rem, 40svh, 22rem);
   }
 }
+
+/* "Transformação": sem 3D fica só o sorriso ilustrado (como sempre foi); com a cena ligada, a arcada de
+   porcelana 3D ocupa o lugar dele — o mesmo espaço, um pouco maior — e recebe os gestos */
+html:not([data-scene="ready"]) .story-arch {
+  display: none;
+}
+html[data-scene="ready"] .story__smile {
+  display: none;
+}
+html[data-scene="ready"] .story-arch {
+  display: block;
+  flex: 0 1 auto;
+  width: 100%;
+  max-width: 46rem;
+  aspect-ratio: 2.4 / 1;
+  min-height: 7.5rem;
+  max-height: clamp(9rem, 44svh, 24rem);
+  touch-action: pan-y;
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+}
+@media (max-width: 1023px) {
+  /* celular/tablet: a arcada usa a largura toda da tela (de ponta a ponta) */
+  html[data-scene="ready"] .story-arch {
+    width: calc(100% + 2 * var(--site-pad));
+    max-width: none;
+    margin-inline: calc(-1 * var(--site-pad));
+    aspect-ratio: 2.1 / 1;
+  }
+}

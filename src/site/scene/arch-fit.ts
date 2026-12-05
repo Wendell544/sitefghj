@@ -35,15 +35,24 @@ const MARGIN = 0.94
  * Prepara uma amostra dos pontos da arcada (≈700 por estado) já girados em todos os estados que a
  * animação percorre. Feito uma vez; o encaixe depois só projeta esses pontos.
  */
-export function prepareArch(arch: Float32Array, before: Float32Array, count: number, perState = 700): ArchSamples {
+export function prepareArch(
+  arch: Float32Array,
+  before: Float32Array,
+  count: number,
+  perState = 700,
+  /** inclinação e giros a cobrir (padrão: os da arcada de partículas) */
+  opts: { tilt?: number; yaws?: number[] } = {},
+): ArchSamples {
+  const yaws = opts.yaws ?? YAWS
+  const tilt = opts.tilt ?? TILT
   const stride = Math.max(1, Math.floor(count / perState))
   const perPass = Math.ceil(count / stride)
-  const pts = new Float32Array(perPass * YAWS.length * ALIGNS.length * 3)
-  const cT = Math.cos(TILT)
-  const sT = Math.sin(TILT)
+  const pts = new Float32Array(perPass * yaws.length * ALIGNS.length * 3)
+  const cT = Math.cos(tilt)
+  const sT = Math.sin(tilt)
   let n = 0
   for (const k of ALIGNS) {
-    for (const yaw of YAWS) {
+    for (const yaw of yaws) {
       const cY = Math.cos(yaw)
       const sY = Math.sin(yaw)
       for (let i = 0; i < count; i += stride) {

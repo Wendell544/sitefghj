@@ -36,11 +36,13 @@ import {
   Vector4,
   WebGLRenderer,
 } from 'three'
-import { gsap, ScrollTrigger } from '@/site/motion/gsap'
+import { gsap, haptic, ScrollTrigger } from '@/site/motion/gsap'
 import type { ToothMesh } from '@/site/webgl/tooth-geometry'
 import type { SceneControls } from './store'
 import { buildParticles } from './shapes'
+import { DISSOLVE } from './glsl'
 import { fitArch, prepareArch, type Slot } from './arch-fit'
+import { ARCH_TILT, ARCH_YAWS, createArch3D, type ArchState } from './arch3d'
 
 export type EngineOptions = {
   reducedMotion: boolean
@@ -68,29 +70,6 @@ export type SceneEngine = SceneControls & {
 // GLSL compartilhado: o "mapa de dissolução" do dente. O mesmo cálculo roda no
 // cristal (que some) e nas partículas (que se soltam exatamente ali).
 // ---------------------------------------------------------------------------
-const DISSOLVE = /* glsl */ `
-uniform vec2 uDissolveY;
-float dcHash(vec3 p) {
-  p = fract(p * 0.3183099 + 0.1);
-  p *= 17.0;
-  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-}
-float dcNoise(vec3 x) {
-  vec3 i = floor(x);
-  vec3 f = fract(x);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(dcHash(i), dcHash(i + vec3(1.0, 0.0, 0.0)), f.x),
-                 mix(dcHash(i + vec3(0.0, 1.0, 0.0)), dcHash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
-             mix(mix(dcHash(i + vec3(0.0, 0.0, 1.0)), dcHash(i + vec3(1.0, 0.0, 1.0)), f.x),
-                 mix(dcHash(i + vec3(0.0, 1.0, 1.0)), dcHash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
-}
-// 0 → some primeiro · 1 → some por último (a coroa se desfaz antes das raízes)
-float dcDissolve(vec3 p) {
-  float h = clamp((p.y - uDissolveY.x) * uDissolveY.y, 0.0, 1.0);
-  float n = dcNoise(p * 3.1) * 0.65 + dcNoise(p * 7.7 + 3.7) * 0.35;
-  return clamp(0.58 * n + 0.42 * (1.0 - h), 0.0, 1.0);
-}
-`
 
 // O fundo é procedural: a mesma função desenha a tela e é "vista através" do cristal
 const BACKDROP_FN = /* glsl */ `
@@ -290,6 +269,10 @@ type Pose = {
   ice: number
   /** onde fica o brilho dourado; null = segue o dente */
   focus: UV | null
+  /** quanto a arcada de porcelana aparece (1 = capítulo "Transformação") */
+  archW: number
+  /** progresso da história do sorriso (0 = antes · 1 = depois) */
+  story: number
 }
 
 const NAVY_900: [number, number, number] = [11 / 255, 15 / 255, 26 / 255]
@@ -314,6 +297,8 @@ const AT = {
 }
 
 const blankPose = (): Pose => ({
+  archW: 0,
+  story: 0,
   anchor: 2,
   dissolve: 1,
   w: [0, 0, 0, 1, 0],
@@ -346,7 +331,17 @@ const smooth = (x: number) => {
 }
 
 /** Onde a arcada cabe (medido a partir do conteúdo real da seção, a cada quadro) */
-type ArchPlace = { at: UV; scale: number; vis: number; px: number }
+type ArchPlace = {
+  /** centro visual (0–1 da tela) e largura do espaço reservado (mundo) */
+  at: UV
+  w: number
+  /** origem e escala da arcada de porcelana (mundo) */
+  x: number
+  y: number
+  S: number
+  /** 0–1: some se o espaço não existe (tela baixa) */
+  vis: number
+}
 
 type PoseCtx = {
   /** progresso (0–1) da rolagem dentro da própria seção */
@@ -401,19 +396,17 @@ const POSES: Record<string, (o: Pose, c: PoseCtx) => void> = {
     o.ice = 0.7
     o.focus = AT.corner
   },
-  // Transformação: a poeira vira uma arcada que se alinha com a rolagem (antes → depois)
-  // (posição e tamanho vêm do espaço reservado `.story-arch` da seção — nunca por cima do texto)
+  // Transformação: a arcada de porcelana 3D conta a história (ver arch3d.ts); as partículas viram
+  // um brilho em órbita em volta dela, que se acende na etapa "brilho natural"
   arch(o, c) {
-    setW(o, 0, 1, 0, 0, 0)
-    o.align = smooth((c.p - 0.08) / 0.72)
-    o.archYaw = -0.3 + c.p * 0.6
-    o.at = c.arch.at
-    o.scale = c.arch.scale
-    // arcada pequena (tela baixa): pontos menores e mais suaves, para não virar borrão branco
-    const f = Math.min(1, c.arch.px / 170)
-    o.size = 0.5 + 0.5 * f
-    o.opacity = (0.45 + 0.45 * f) * c.arch.vis
-    o.glow = 0.85
+    setW(o, 0, 0, 0, 0, 1)
+    o.anchor = 3
+    o.archW = 1
+    o.story = c.p
+    o.density = c.wide ? 0.22 : 0.16
+    o.size = 0.78
+    o.opacity = (0.38 + 0.5 * smooth((c.p - 0.74) / 0.16)) * c.arch.vis
+    o.glow = 0.95
     o.ice = 0.45
     o.focus = c.arch.at
     setBase(o, NAVY_950)
@@ -492,6 +485,8 @@ function resetPose(o: Pose) {
   o.glow = b.glow
   o.ice = b.ice
   o.focus = b.focus
+  o.archW = b.archW
+  o.story = b.story
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
@@ -704,7 +699,6 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
   const data = buildParticles(mesh.surface, lowEnd ? 4000 : touch ? 5000 : 10000, mesh.height)
   // posições da arcada em vários estados da animação (giro, "antes" → "depois") — para caber, com
   // perspectiva e tudo, no espaço reservado da seção (ver arch-fit.ts)
-  const archSamples = prepareArch(data.arch, data.archBefore, data.count)
   const pointsGeometry = new BufferGeometry()
   pointsGeometry.setAttribute('position', new BufferAttribute(data.tooth, 3))
   pointsGeometry.setAttribute('aBurst', new BufferAttribute(data.burst, 3))
@@ -752,6 +746,154 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
   points.renderOrder = 10
   scene.add(points)
 
+  // ---- Arcada de porcelana da "Transformação" (10 dentes com instâncias: 1 chamada de desenho)
+  const arch3d = createArch3D()
+  arch3d.group.visible = false
+  scene.add(arch3d.group)
+  const solidSamples = prepareArch(arch3d.samples.after, arch3d.samples.before, arch3d.samples.count, arch3d.samples.count, {
+    tilt: ARCH_TILT,
+    yaws: ARCH_YAWS,
+  })
+  const archLift = new Float32Array(arch3d.count)
+  const archBounce = new Float32Array(arch3d.count)
+  const archState: ArchState = { white: 0, align: 0, shape: 0, shine: -9, shineI: 0, lift: archLift, bounce: archBounce, threshold: 1.2 }
+  /** gestos sobre a arcada: arrastar gira, mouse/dedo levanta dentes, tocar faz uma onda */
+  const archGest = { yaw: 0, vel: 0, down: false, dragging: false, hover: false, hx: 0, hy: 0, sx: 0, sy: 0, lastX: 0, lastT: 0, idle: 0, ripple: -1, rippleK: 0, tapShine: 1 }
+  const tmpV = new Vector3()
+
+  /** dente mais perto de um ponto da tela (px) */
+  function nearestTooth(px: number, py: number) {
+    let best = 0
+    let bestD = Infinity
+    for (let i = 0; i < arch3d.count; i++) {
+      tmpV.copy(arch3d.centers[i]).applyMatrix4(arch3d.group.matrixWorld).project(camera)
+      const d = Math.hypot((tmpV.x * 0.5 + 0.5) * width - px, (0.5 - tmpV.y * 0.5) * height - py)
+      if (d < bestD) {
+        bestD = d
+        best = i
+      }
+    }
+    return best
+  }
+  function archDown(e: PointerEvent) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    archGest.down = true
+    archGest.dragging = false
+    archGest.sx = archGest.lastX = e.clientX
+    archGest.sy = e.clientY
+    archGest.lastT = e.timeStamp
+    archGest.hover = true
+    archGest.hx = e.clientX
+    archGest.hy = e.clientY
+    lastActive = performance.now()
+  }
+  function archMove(e: PointerEvent) {
+    archGest.hover = true
+    archGest.hx = e.clientX
+    archGest.hy = e.clientY
+    lastActive = performance.now()
+    if (!archGest.down) return
+    if (!archGest.dragging) {
+      const ax = Math.abs(e.clientX - archGest.sx)
+      if (ax < 6 || ax < Math.abs(e.clientY - archGest.sy)) return
+      archGest.dragging = true
+      ;(e.currentTarget as Element).setPointerCapture?.(e.pointerId)
+    }
+    const delta = (e.clientX - archGest.lastX) * 0.006
+    const dtS = Math.max(8, e.timeStamp - archGest.lastT) / 1000
+    archGest.yaw += delta
+    archGest.vel = archGest.vel * 0.5 + (delta / dtS) * 0.5
+    archGest.lastX = e.clientX
+    archGest.lastT = e.timeStamp
+    archGest.idle = performance.now()
+  }
+  function archUp(e: PointerEvent) {
+    if (!archGest.down) return
+    archGest.down = false
+    if (!archGest.dragging) {
+      // toque/clique: uma onda percorre os dentes a partir do mais próximo, e um reflexo passa
+      archGest.rippleK = nearestTooth(e.clientX, e.clientY)
+      archGest.ripple = 0
+      archGest.tapShine = 0
+      haptic(10)
+    }
+    archGest.dragging = false
+    archGest.idle = performance.now()
+    if (e.pointerType !== 'mouse') archGest.hover = false
+  }
+  function archLeave() {
+    archGest.hover = false
+    archGest.down = false
+    archGest.dragging = false
+  }
+  function bindArch(el: HTMLElement) {
+    el.addEventListener('pointerdown', archDown)
+    el.addEventListener('pointermove', archMove)
+    el.addEventListener('pointerup', archUp)
+    el.addEventListener('pointercancel', archLeave)
+    el.addEventListener('pointerleave', archLeave)
+  }
+  function unbindArch(el: HTMLElement) {
+    el.removeEventListener('pointerdown', archDown)
+    el.removeEventListener('pointermove', archMove)
+    el.removeEventListener('pointerup', archUp)
+    el.removeEventListener('pointercancel', archLeave)
+    el.removeEventListener('pointerleave', archLeave)
+  }
+
+  /** a arcada de porcelana a cada quadro: história (rolagem), giro, dentes levantados e onda */
+  function updateArch(dt: number, archW: number) {
+    const story = reduced ? 1 : A.archW > 0 ? A.story : B.story
+    archState.white = smooth((story - 0.04) / 0.2)
+    archState.align = smooth((story - 0.28) / 0.2)
+    archState.shape = smooth((story - 0.52) / 0.2)
+    // reflexo: atravessa a arcada uma vez na etapa "brilho natural" (ou ao tocar)
+    const glow = smooth((story - 0.76) / 0.14)
+    if (archGest.tapShine < 1) archGest.tapShine = Math.min(1, archGest.tapShine + dt / 0.9)
+    const tapOn = archGest.tapShine < 1
+    archState.shine = tapOn ? -5 + 10 * easeOutCubic(archGest.tapShine) : -5 + 10 * glow
+    archState.shineI = tapOn ? 0.9 * Math.sin(Math.PI * archGest.tapShine) : 0.8 * Math.sin(Math.PI * glow)
+    archState.threshold = lerp(1.16, -0.02, smooth((archW - 0.05) / 0.8))
+    // giro: um pouco com a rolagem, com o mouse/inclinação do celular e com o arrasto (volta sozinho)
+    if (!archGest.dragging) {
+      archGest.yaw += archGest.vel * dt
+      archGest.vel *= Math.exp(-dt * 3.2)
+      if (performance.now() - archGest.idle > 1600) archGest.yaw = damp(archGest.yaw, 0, 1.1, dt)
+    }
+    archGest.yaw = Math.max(-0.3, Math.min(0.3, archGest.yaw))
+    const g = arch3d.group
+    g.position.set(archPlace.x, archPlace.y, 0)
+    g.scale.setScalar(archPlace.S)
+    g.rotation.set(
+      ARCH_TILT + (reduced ? 0 : tilt.y * 0.08),
+      (story - 0.5) * 0.32 + archGest.yaw + (reduced ? 0 : tilt.x * 0.14 + Math.sin(time * 0.35) * 0.03),
+      0,
+    )
+    g.updateMatrixWorld()
+    // dentes sob o mouse/dedo levantam como teclas de piano
+    const radius = Math.max(18, (archPlace.S * 0.8 * height) / (2 * halfH))
+    if (archGest.ripple >= 0) archGest.ripple += dt
+    let moving = archGest.dragging || Math.abs(archGest.vel) > 0.01
+    for (let i = 0; i < arch3d.count; i++) {
+      let target = 0
+      if (archGest.hover && !archGest.dragging) {
+        tmpV.copy(arch3d.centers[i]).applyMatrix4(g.matrixWorld).project(camera)
+        const d = Math.hypot((tmpV.x * 0.5 + 0.5) * width - archGest.hx, (0.5 - tmpV.y * 0.5) * height - archGest.hy) / radius
+        target = Math.exp(-d * d * 0.9)
+      }
+      archLift[i] = reduced ? 0 : damp(archLift[i], target, 10, dt)
+      const tau = archGest.ripple - Math.abs(i - archGest.rippleK) * 0.055
+      archBounce[i] = archGest.ripple >= 0 && tau > 0 && !reduced ? 0.16 * Math.exp(-tau * 3.2) * Math.sin(tau * 15) : 0
+      if (Math.abs(archLift[i] - target) > 0.01 || archBounce[i] !== 0) moving = true
+    }
+    if (archGest.ripple > 2.5) archGest.ripple = -1
+    if (moving || tapOn) {
+      lastActive = performance.now()
+      dirty = Math.max(dirty, 1)
+    }
+    arch3d.update(archState)
+  }
+
   // ---------------------------------------------------------------------------
   // Layout em cache (medido só quando muda) e entrada do usuário
   // ---------------------------------------------------------------------------
@@ -767,7 +909,7 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
    * "Transformação": a seção fica fixa na tela (sticky) por `len` px de rolagem, a partir de `start`.
    * A arcada já vem ajustada ao espaço reservado dela: centro (u, v), escala, altura na tela (px).
    */
-  let smile: { start: number; len: number; u: number; v: number; scale: number; px: number; vis: number } | null = null
+  let smile: { start: number; len: number; cx: number; cy: number; sw: number; x: number; y: number; S: number; vis: number } | null = null
   let smileKey = ''
   let observedSlot: Element | null = null
   // o espaço reservado muda de tamanho sem a página mudar (fonte que chega, texto de 2 ou 3 linhas)
@@ -783,8 +925,14 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
     const pinEl = slotEl?.closest<HTMLElement>('[data-pin]')
     const section = pinEl?.parentElement
     if (observedSlot !== slotEl) {
-      if (observedSlot) slotRo.unobserve(observedSlot)
-      if (slotEl) slotRo.observe(slotEl)
+      if (observedSlot) {
+        slotRo.unobserve(observedSlot)
+        unbindArch(observedSlot as HTMLElement)
+      }
+      if (slotEl) {
+        slotRo.observe(slotEl)
+        bindArch(slotEl)
+      }
       observedSlot = slotEl
     }
     if (!slotEl || !pinEl || !section) return null
@@ -799,18 +947,13 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
     const key = [Math.round(sr.left), Math.round(rel), Math.round(sr.width), Math.round(sr.height), width, height].join('|')
     if (key === smileKey && smile) return { ...smile, start, len }
     smileKey = key
-    if (sr.width < 8 || sr.height < 8) return { start, len, u: 0.5, v: 0.5, scale: 1, px: 0, vis: 0 }
-    const slot: Slot = { cx: sr.left + sr.width / 2, cy: rel + sr.height / 2, w: sr.width, h: sr.height }
-    const fit = fitArch(archSamples, { width, height, fov: camera.fov, camZ: camera.position.z }, slot)
-    return {
-      start,
-      len,
-      u: (fit.x + halfW) / (2 * halfW),
-      v: (halfH - fit.y) / (2 * halfH),
-      scale: fit.S / (Math.min(halfW, halfH) * shapeK),
-      px: fit.px,
-      vis: smooth((sr.height - 56) / 40),
-    }
+    const perPx = (2 * halfH) / height
+    const cx = sr.left + sr.width / 2
+    const cy = rel + sr.height / 2
+    if (sr.width < 8 || sr.height < 8) return { start, len, cx, cy, sw: 0, x: 0, y: 0, S: 1, vis: 0 }
+    const slot: Slot = { cx, cy, w: sr.width, h: sr.height }
+    const fit = fitArch(solidSamples, { width, height, fov: camera.fov, camZ: camera.position.z }, slot)
+    return { start, len, cx, cy, sw: sr.width * perPx, x: fit.x, y: fit.y, S: fit.S, vis: smooth((sr.height - 40) / 40) }
   }
   const measure = () => {
     nativeY = window.scrollY
@@ -966,7 +1109,7 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
   let lastActive = 0
   let parity = 0
   const shapeK = touch ? 1 : 0.92
-  const archPlace: ArchPlace = { at: [0.5, 0.86], scale: 1, vis: 1, px: 170 }
+  const archPlace: ArchPlace = { at: [0.5, 0.5], w: 1, x: 0, y: 0, S: 1, vis: 0 }
   const ctx: PoseCtx = { p: 0, q: 0, wide: true, arch: archPlace }
 
   // dente
@@ -1003,6 +1146,13 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
       out.h = Math.min(rect.height, rect.width * 1.25) * perPx * 0.78 * pose.toothScale
       return
     }
+    if (pose.anchor === 3) {
+      // poeira em órbita em volta da arcada (centro e largura do espaço reservado)
+      out.x = worldX(archPlace.at[0])
+      out.y = worldY(archPlace.at[1])
+      out.h = Math.max(0.5, archPlace.w * 0.95)
+      return
+    }
     out.x = worldX(pose.at[0])
     out.y = worldY(pose.at[1])
     out.h = halfH * (touch ? 0.62 : 0.95) * pose.toothScale
@@ -1015,20 +1165,19 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
     const sm = smile
     if (!sm) {
       // sem a seção na página nenhum capítulo usa a arcada: fica escondida (nunca "perdida" na tela)
-      archPlace.at[0] = 0.5
-      archPlace.at[1] = 0.86
-      archPlace.scale = 0.8
       archPlace.vis = 0
-      archPlace.px = 170
       return
     }
     // topo do bloco da seção na tela: 0 enquanto fixo; antes/depois ele se move com a página
     const blockTop = y < sm.start ? sm.start - y : y > sm.start + sm.len ? sm.start + sm.len - y : 0
-    archPlace.at[0] = sm.u
-    archPlace.at[1] = sm.v + blockTop / height
-    archPlace.scale = sm.scale
+    const perPx = (2 * halfH) / height
+    archPlace.at[0] = sm.cx / width
+    archPlace.at[1] = (sm.cy + blockTop) / height
+    archPlace.w = sm.sw
+    archPlace.x = sm.x
+    archPlace.y = sm.y - blockTop * perPx
+    archPlace.S = sm.S
     archPlace.vis = sm.vis
-    archPlace.px = sm.px
   }
 
   const fillPose = (o: Pose, chapter: Chapter, y: number) => {
@@ -1074,9 +1223,12 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
     }
     if (i1 === k && k > 0) {
       const h = half(chapters[k - 1], chapters[k])
-      if (focus < chapters[k].top + h) {
+      // a mesma janela dos dois lados da borda — inclusive o fim antecipado do último capítulo
+      // (no celular a página acaba antes da janela simétrica: o dente ficava montado pela metade)
+      const end = Math.max(chapters[k].top - h + 40, Math.min(chapters[k].top + h, maxFocus))
+      if (focus < end) {
         i0 = k - 1
-        t = (focus - (chapters[k].top - h)) / (2 * h)
+        t = (focus - (chapters[k].top - h)) / (end - (chapters[k].top - h))
       }
     }
     fillPose(A, chapters[i0], y)
@@ -1172,6 +1324,12 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
     camera.position.y = -tilt.y * 0.2
     camera.lookAt(0, 0, 0)
     camera.updateMatrixWorld()
+
+    // --- arcada de porcelana ("Transformação")
+    const archW = lerp(A.archW, B.archW, mixT)
+    const showArch = archW > 0.01 && archPlace.vis > 0.01
+    arch3d.group.visible = showArch
+    if (showArch) updateArch(dt, archW)
 
     // --- dente: posição (âncoras do DOM), giro, arrasto, pulo
     resolveAnchor(A, y, ta)
@@ -1413,6 +1571,8 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
       canvas.removeEventListener('webglcontextrestored', onRestored)
       window.clearTimeout(lostTimer)
       slotRo.disconnect()
+      if (observedSlot) unbindArch(observedSlot as HTMLElement)
+      arch3d.dispose()
       toothGeometry.dispose()
       pointsGeometry.dispose()
       crystal.dispose()

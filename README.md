@@ -5,7 +5,7 @@ Site de luxo + agendamento online + painel administrativo da **Dental Clin**, cl
 
 ![Página inicial — dente de cristal em 3D (cena única atrás do site)](docs/home.jpg)
 
-![A poeira do dente vira uma arcada que se alinha com a rolagem (antes → depois)](docs/arcada.jpg)
+![Arcada 3D de porcelana que se transforma com a rolagem (antes → depois)](docs/arcada.jpg)
 
 ![No fim de toda página as partículas voltam e o dente se remonta sobre o letreiro](docs/remontagem.jpg)
 
@@ -31,8 +31,9 @@ Site de luxo + agendamento online + painel administrativo da **Dental Clin**, cl
   (no celular, a inclinação do aparelho e o toque); arrastar gira com inércia, tocar faz um brilho
   atravessá-lo. Ao descer, **a cena muda a cada seção**: o dente gira e **se desfaz em partículas
   brilhantes** (cada partícula sai exatamente de onde o cristal se dissolve, com borda dourada) →
-  explosão → poeira que corre de lado junto com o trilho dos tratamentos → **uma arcada de 14 dentes de partículas que
-  se alinha conforme a transformação avança** → anéis em órbita na "Jornada" → poeira calma → e,
+  explosão → poeira que corre de lado junto com o trilho dos tratamentos → **uma arcada 3D de porcelana
+  (10 dentes) que vive a transformação ao rolar** — clareia, alinha, fecha os espaços e ganha brilho; arraste
+  para girar, passe o mouse/dedo para levantar os dentes, toque para uma onda — → anéis em órbita na "Jornada" → poeira calma → e,
   **no fim de toda página, as partículas voltam e o dente se remonta** sobre o letreiro
   "Dental Clin". O mouse (ou o dedo) abre caminho entre as partículas e uma luz suave segue o
   cursor — e o cristal refrata essa luz. Páginas internas abrem com uma nebulosa no canto.
@@ -129,8 +130,8 @@ desenhado pela placa de vídeo (custo mínimo); `?webgl=0` no endereço mostra a
   dente vira vetor). Na mesma máquina sem placa de vídeo, a rolagem ficou ~12× mais leve que na
   primeira versão da cena.
 - Dente e arcada **presos ao conteúdo**: o dente acompanha o topo e o palco do rodapé; a arcada
-  da "Transformação" se encaixa no espaço livre acima/abaixo do conteúdo (e some se não houver
-  espaço, em vez de cobrir texto).
+  da "Transformação" ocupa o lugar do sorriso ilustrado (que volta se não houver 3D) e se encaixa,
+  com perspectiva, no espaço reservado — nunca por cima de texto.
 - **"Reduzir movimento"**: versão calma — nada gira ou flutua sozinho, as formas trocam por
   esmaecimento e a cena só redesenha quando a página rola.
 - Sem WebGL (ou `?webgl=0`), o site fica exatamente como antes, com o dente em vetor.

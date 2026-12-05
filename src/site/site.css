@@ -523,6 +523,14 @@
   .wa-float:active {
     scale: 0.92;
   }
+  /* celular: some (encolhendo) enquanto uma seção presa na tela está ativa — não cobre o texto */
+  @media (max-width: 1023px) {
+    /* !important: o GSAP grava "scale: none" no próprio botão ao animá-lo */
+    html.stage-active .wa-float {
+      scale: 0 !important;
+      pointer-events: none;
+    }
+  }
   /* pulso discreto: dois anéis que se expandem e somem (só transform/opacity) */
   .wa-float::before,
   .wa-float::after {
@@ -550,12 +558,15 @@
   }
 
   /* ---------------- Rodapé ---------------- */
+  /* inteiro na tela: a "máscara" (overflow) só serve para as letras subirem; em repouso nada é cortado */
   .footer-wordmark {
-    font-size: clamp(4.5rem, 21.5vw, 22rem);
+    font-size: clamp(4rem, 20vw, 21rem);
     letter-spacing: -0.04em;
     color: rgb(245 241 232 / 0.94);
     margin-top: 1.5rem;
-    margin-bottom: -0.08em;
+    padding-top: 0.06em;
+    padding-bottom: max(0.1em, env(safe-area-inset-bottom));
+    line-height: 0.92 !important;
   }
 
   /* ---------------- Letreiro ---------------- */

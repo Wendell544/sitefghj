@@ -38,7 +38,7 @@ export default function Results() {
 
       <section data-scene-cover className="bg-pearl py-16 text-navy-900 sm:py-24" aria-label="Casos">
         <div className="site-container">
-          <div className="no-scrollbar -mx-[var(--site-pad)] flex gap-2 overflow-x-auto px-[var(--site-pad)] sm:mx-0 sm:flex-wrap sm:px-0" role="tablist" aria-label="Filtrar por tratamento">
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filtrar por tratamento">
             {RESULT_CATEGORIES.map((c) => (
               <button
                 key={c.id}
