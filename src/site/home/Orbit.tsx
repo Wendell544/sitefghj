@@ -1,128 +1,189 @@
-import { useEffect, useId, useRef, type CSSProperties } from 'react'
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
+import { useGSAP, ScrollTrigger } from '@/site/motion/gsap'
 import { useSmoothScroll } from '@/site/motion/SmoothScroll'
-import { ScrollTrigger } from '@/site/motion/gsap'
-// O mesmo componente independente de /orbita (zero dependências), só com o conteúdo da clínica
-import '../../../orbita/orbita.css'
-import './orbit-clinic.css'
-import { mount } from '../../../orbita/orbita.js'
-
-/** Chão e altura da órbita de 100% no viewBox 1000×640 (iguais aos de orbita.js) */
-const G = 500
-const MAX = 470
+import { ToothLine } from '@/site/ui/ToothLine'
+import { cn } from '@/lib/utils'
+import './journey.css'
 
 /**
  * A jornada do paciente é uma órbita: depois do resultado vem o cuidado — e o retorno
  * leva de volta ao começo. A mais alta (Prévia) é o instante em que tudo faz sentido.
  */
 const STAGES = [
-  { name: 'Escuta', h: 60, text: 'Uma conversa sem pressa sobre o que você deseja.' },
-  { name: 'Desenho', h: 70, text: 'Exame, fotos e um plano feito para o seu rosto.' },
-  { name: 'Prévia', h: 100, text: 'O instante em que o novo sorriso faz sentido.' },
-  { name: 'Arte', h: 75, text: 'Cada etapa com técnica precisa e conforto.' },
-  { name: 'Retorno', h: 65, text: 'Revisões que fazem durar — e voltam ao começo.' },
+  { name: 'Escuta', text: 'Uma conversa sem pressa sobre o que você deseja.' },
+  { name: 'Desenho', text: 'Exame, fotos e um plano feito para o seu rosto.' },
+  { name: 'Prévia', text: 'O instante em que o novo sorriso faz sentido.' },
+  { name: 'Arte', text: 'Cada etapa com técnica precisa e conforto.' },
+  { name: 'Retorno', text: 'Revisões que fazem durar — e voltam ao começo.' },
 ]
+const LAST = STAGES.length - 1
 
-const PARAMS = {
-  '--orbita-c1': '#f4e6c2',
-  '--orbita-c2': '#c9a86a',
-  '--orbita-c3': '#9c7c45',
-  '--orbita-bg': '#0b0f1a',
-  '--orbita-fg': '#f5f1e8',
-  '--orbita-vh': '100vh',
-} as CSSProperties
+/** Posição de uma estação na órbita desenhada (versão sem 3D): a da vez fica na frente, embaixo */
+function flatPoint(k: number, active: number) {
+  const a = Math.PI / 2 + ((k - active) * Math.PI * 2) / STAGES.length
+  return { x: 300 + Math.cos(a) * 250, y: 205 + Math.sin(a) * 118, front: (Math.sin(a) + 1) / 2 }
+}
 
+/**
+ * "Como funciona" — a jornada em órbita 3D.
+ *
+ * A seção fica presa na tela (sticky, como a "Transformação") enquanto a rolagem percorre as 5
+ * etapas. A cena 3D desenha, dentro do espaço `[data-scene-anchor="journey"]`, o dente de cristal no
+ * centro e a órbita com 5 estações (ver scene/journey3d.ts): a rolagem gira a órbita e traz a etapa
+ * da vez para a frente. Clicar numa estação ou numa etapa da lista leva direto a ela.
+ * Sem 3D, uma órbita desenhada faz o mesmo papel.
+ */
 export function Orbit() {
   const ref = useRef<HTMLElement>(null)
+  const barRef = useRef<HTMLDivElement>(null)
+  const stRef = useRef<ScrollTrigger | null>(null)
+  const activeRef = useRef(0)
+  const [active, setActive] = useState(0)
   const scroll = useSmoothScroll()
-  const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
-  const id = (name: string) => `orbita-${name}-${uid}`
+  const titleId = `jornada-${useId().replace(/[^a-zA-Z0-9]/g, '')}`
 
-  // Liga a Órbita; os cliques usam a mesma rolagem suave do site
-  useEffect(() => mount(ref.current, (y) => scroll.scrollTo(y)), [scroll])
+  useGSAP(
+    () => {
+      const section = ref.current!
+      const pin = section.querySelector<HTMLElement>('[data-pin]')!
+      // presa na tela (sticky) ou, em tela muito baixa / movimento reduzido, rolando normalmente
+      const sticky = () => getComputedStyle(pin).position === 'sticky'
+      stRef.current = ScrollTrigger.create({
+        trigger: section,
+        start: () => (sticky() ? 'top top' : 'top 70%'),
+        end: () => (sticky() ? `+=${Math.max(1, section.offsetHeight - pin.offsetHeight)}` : 'bottom 40%'),
+        invalidateOnRefresh: true,
+        onUpdate(self) {
+          if (barRef.current) barRef.current.style.transform = `scaleX(${self.progress})`
+          const i = Math.round(self.progress * LAST)
+          if (i !== activeRef.current) {
+            activeRef.current = i
+            setActive(i)
+          }
+        },
+      })
+      // enquanto a seção ocupa a tela (presa e saindo), o botão do WhatsApp (celular) sai da frente do texto
+      ScrollTrigger.create({
+        trigger: section,
+        start: 'top top',
+        end: 'bottom top',
+        onToggle: (self) => document.documentElement.classList.toggle('stage-active', self.isActive && sticky()),
+      })
+      return () => document.documentElement.classList.remove('stage-active')
+    },
+    { scope: ref },
+  )
 
-  // Enquanto a seção está presa na tela, o botão do WhatsApp (celular) sai da frente dos cartões
+  const goTo = (i: number) => {
+    const st = stRef.current
+    if (!st) return
+    scroll.scrollTo(st.start + (st.end - st.start) * (i / LAST), { duration: 1.2 })
+  }
+
+  // a cena 3D avisa quando uma estação é clicada/tocada
+  const onStation = useEffectEvent((i: number) => goTo(i))
   useEffect(() => {
-    const root = document.documentElement
-    const st = ScrollTrigger.create({
-      trigger: ref.current,
-      start: 'top top',
-      end: 'bottom bottom',
-      onToggle: (self) => root.classList.toggle('stage-active', self.isActive),
-    })
-    return () => {
-      st.kill()
-      root.classList.remove('stage-active')
-    }
+    const slot = ref.current!.querySelector('[data-scene-anchor="journey"]')!
+    const go = (e: Event) => onStation((e as CustomEvent<number>).detail)
+    slot.addEventListener('journey:go', go)
+    return () => slot.removeEventListener('journey:go', go)
   }, [])
 
   return (
-    <section ref={ref} data-scene="orbit" className="orbita orbita--clinic is-live" aria-labelledby={id('t')} style={PARAMS}>
-      <div className="orbita__stage">
-        <span className="orbita__word" aria-hidden="true">
+    <section ref={ref} data-scene="journey" className="journey" aria-labelledby={titleId}>
+      <div data-pin className="journey__pin">
+        <span className="journey__word" aria-hidden="true">
           Sorriso
         </span>
-        <header className="orbita__head">
-          <p className="orbita__kicker">Como funciona</p>
-          <h2 className="orbita__title" id={id('t')}>
-            Sua jornada é uma <em>órbita.</em>
-          </h2>
-        </header>
-        <div className="orbita__frame">
-          <svg className="orbita__svg" viewBox="0 0 1000 640" aria-hidden="true" focusable="false" data-cursor="Tocar">
-            <defs>
-              <linearGradient id={id('g')} x1="0" y1="1" x2="0" y2="0">
-                <stop offset="0" style={{ stopColor: 'var(--orbita-c1)' }} />
-                <stop offset=".5" style={{ stopColor: 'var(--orbita-c2)' }} />
-                <stop offset="1" style={{ stopColor: 'var(--orbita-c3)' }} />
-              </linearGradient>
-              <radialGradient id={id('p')}>
-                <stop offset="0" style={{ stopColor: 'var(--orbita-c2)' }} stopOpacity=".55" />
-                <stop offset="1" style={{ stopColor: 'var(--orbita-c2)' }} stopOpacity="0" />
-              </radialGradient>
-              <linearGradient id={id('f')} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="#fff" />
-                <stop offset="1" stopColor="#fff" stopOpacity="0" />
-              </linearGradient>
-              <mask id={id('m')} maskUnits="userSpaceOnUse" x="0" y={G} width="1000" height="140">
-                <rect x="0" y={G} width="1000" height="140" fill={`url(#${id('f')})`} />
-              </mask>
-            </defs>
-            <g fill="none" stroke="#fff" strokeOpacity=".2">
-              <line className="o-ground" x1="0" y1={G} x2="1000" y2={G} />
-              {STAGES.map((s, i) => {
-                const x = 100 + 200 * i
-                const ry = (s.h * MAX) / 200
-                const cy = G - ry
-                return (
-                  <g key={s.name} className={i === 0 ? 'o-stage is-on' : 'o-stage'}>
-                    <ellipse className="o-pool" cx={x} cy={G} rx="150" ry="26" fill={`url(#${id('p')})`} stroke="none" />
-                    <g mask={`url(#${id('m')})`}>
-                      <g transform="matrix(1 0 0 -1 0 1000)">
-                        <ellipse className="o-ref" cx={x} cy={cy} rx="122" ry={ry} strokeOpacity=".12" />
-                      </g>
+        <div className="journey__grid site-container">
+          <div className="journey__copy">
+            <p className="flex items-center gap-4">
+              <span aria-hidden className="h-px w-10 bg-gold" />
+              <span className="label-caps text-gold">Como funciona</span>
+            </p>
+            <h2 id={titleId} className="display-m mt-4 sm:mt-6">
+              Sua jornada é uma <em className="text-gold">órbita.</em>
+            </h2>
+
+            {/* etapas: lista no computador (a da vez aberta) */}
+            <ol className="journey__steps">
+              {STAGES.map((s, i) => (
+                <li key={s.name}>
+                  <button
+                    type="button"
+                    onClick={() => goTo(i)}
+                    aria-current={active === i ? 'step' : undefined}
+                    className={cn('journey-step', active === i && 'is-active', i < active && 'is-done')}
+                  >
+                    <span className="journey-step__head">
+                      <span className="journey-step__num">{String(i + 1).padStart(2, '0')}</span>
+                      <span className="journey-step__name">{s.name}</span>
+                    </span>
+                    <span className="journey-step__body">
+                      <span className="journey-step__text">
+                        <span>{s.text}</span>
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </div>
+
+          <div className="journey__stage">
+            {/* espaço da órbita 3D (a cena desenha aqui dentro e recebe os gestos) */}
+            <div data-scene-anchor="journey" data-cursor="Tocar" aria-hidden="true" className="journey__orbit">
+              <svg className="journey__svg" viewBox="0 0 600 410" focusable="false">
+                <ellipse cx="300" cy="205" rx="250" ry="118" fill="none" stroke="currentColor" strokeOpacity=".18" />
+                {STAGES.map((s, k) => {
+                  const p = flatPoint(k, active)
+                  return (
+                    <g key={s.name} className={cn('journey__dot-svg', k === active && 'is-active')} style={{ transform: `translate(${p.x}px, ${p.y}px)` }}>
+                      <circle r={k === active ? 16 : 9} opacity={0.45 + p.front * 0.55} />
+                      <text y={k === active ? 40 : 30} textAnchor="middle" opacity={0.45 + p.front * 0.55}>
+                        {s.name}
+                      </text>
                     </g>
-                    <ellipse className="o-orb" cx={x} cy={cy} rx="122" ry={ry} />
-                    <ellipse className="o-lit" cx={x} cy={cy} rx="122" ry={ry} pathLength={1} stroke={`url(#${id('g')})`} strokeOpacity="1" />
-                    <text className="o-name" x={x} y={cy} textAnchor="middle" dominantBaseline="central" fill="currentColor" stroke="none">
-                      {s.name}
-                    </text>
-                  </g>
-                )
-              })}
-            </g>
-          </svg>
+                  )
+                })}
+              </svg>
+              <ToothLine className="journey__svg-tooth" strokeWidth={1.4} />
+              {STAGES.map((s, i) => (
+                <span key={s.name} data-orbit-label className={cn('journey__label', i === active && 'is-active')}>
+                  <span className="journey__label-num">{String(i + 1).padStart(2, '0')}</span>
+                  {s.name}
+                </span>
+              ))}
+            </div>
+
+            <div className="journey__meter">
+              <div className="journey__bar">
+                <div ref={barRef} className="journey__bar-fill" style={{ transform: 'scaleX(0)' }} />
+              </div>
+              {/* celular: a etapa da vez + pontos para pular */}
+              <div className="journey__now">
+                <div className="flex gap-2" role="tablist" aria-label="Etapas">
+                  {STAGES.map((s, i) => (
+                    <button
+                      key={s.name}
+                      type="button"
+                      role="tab"
+                      aria-selected={active === i}
+                      aria-label={s.name}
+                      onClick={() => goTo(i)}
+                      className={cn('h-1 flex-1 rounded-full transition-colors duration-500', i <= active ? 'bg-gold' : 'bg-pearl/15')}
+                    />
+                  ))}
+                </div>
+                <p className="mt-4 font-display text-2xl">
+                  <span className="label-caps mr-3 align-middle text-[0.62rem] text-gold">{String(active + 1).padStart(2, '0')}</span>
+                  {STAGES[active].name}
+                </p>
+                <p className="mt-1.5 min-h-[2lh] text-sm leading-relaxed text-pearl/65">{STAGES[active].text}</p>
+              </div>
+            </div>
+          </div>
         </div>
-        <ul className="orbita__list">
-          {STAGES.map((s, i) => (
-            <li key={s.name} className={i === 0 ? 'orbita__item is-on' : 'orbita__item'} data-h={s.h}>
-              <button className="orbita__card" type="button" aria-current={i === 0 ? 'step' : undefined}>
-                <span className="orbita__num">0{i + 1}</span>
-                <strong className="orbita__label">{s.name}</strong>
-                <span className="orbita__desc">{s.text}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
       </div>
     </section>
   )

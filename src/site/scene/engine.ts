@@ -43,6 +43,7 @@ import { buildParticles } from './shapes'
 import { DISSOLVE } from './glsl'
 import { fitArch, prepareArch, type Slot } from './arch-fit'
 import { ARCH_TILT, ARCH_YAWS, createArch3D, type ArchState } from './arch3d'
+import { createJourney3D } from './journey3d'
 
 export type EngineOptions = {
   reducedMotion: boolean
@@ -144,6 +145,7 @@ uniform float uSize;
 uniform float uPR;
 uniform float uOpacity;
 uniform float uDensity;
+uniform float uRingMax;
 attribute vec3 aBurst;
 attribute vec3 aArch;
 attribute vec3 aArchBefore;
@@ -168,7 +170,7 @@ void main() {
   vec3 a = mix(aArchBefore, aArch, uAlign);
   vec3 pA = center + rotX(0.42) * rotY(uArchYaw + sin(t * 0.23) * 0.08) * a * S;
 
-  float ring = aOrbit.x;
+  float ring = min(aOrbit.x, uRingMax);
   float ang = aOrbit.y + t * (0.17 - ring * 0.04);
   float R = (0.62 + ring * 0.3) * S;
   vec3 o = vec3(cos(ang) * R * 1.5, aOrbit.z * 0.035 * S, sin(ang) * R);
@@ -271,6 +273,10 @@ type Pose = {
   focus: UV | null
   /** quanto a arcada de porcelana aparece (1 = capítulo "Transformação") */
   archW: number
+  /** quanto a órbita da "Jornada" aparece (1 = capítulo "Como funciona") */
+  jW: number
+  /** anéis de partículas usados pela forma "órbita" (2 = os 3 anéis; 0 = só o caminho) */
+  rings: number
   /** progresso da história do sorriso (0 = antes · 1 = depois) */
   story: number
 }
@@ -298,6 +304,8 @@ const AT = {
 
 const blankPose = (): Pose => ({
   archW: 0,
+  jW: 0,
+  rings: 2,
   story: 0,
   anchor: 2,
   dissolve: 1,
@@ -343,6 +351,9 @@ type ArchPlace = {
   vis: number
 }
 
+/** Onde fica a órbita da "Jornada": centro (0–1 da tela), escala das partículas e visibilidade */
+type JourneyPlace = { at: UV; scale: number; vis: number }
+
 type PoseCtx = {
   /** progresso (0–1) da rolagem dentro da própria seção */
   p: number
@@ -350,6 +361,7 @@ type PoseCtx = {
   q: number
   wide: boolean
   arch: ArchPlace
+  journey: JourneyPlace
 }
 
 const POSES: Record<string, (o: Pose, c: PoseCtx) => void> = {
@@ -410,6 +422,24 @@ const POSES: Record<string, (o: Pose, c: PoseCtx) => void> = {
     o.ice = 0.45
     o.focus = c.arch.at
     setBase(o, NAVY_950)
+  },
+  // Como funciona (jornada): o dente de cristal se remonta no centro da órbita 3D de 5 estações
+  // (ver journey3d.ts) e a poeira corre exatamente sobre o caminho
+  journey(o, c) {
+    o.anchor = 4
+    o.dissolve = 0
+    setW(o, 0, 0, 1, 0, 0)
+    o.rings = 0
+    o.jW = 1
+    o.story = c.p
+    o.at = c.journey.at
+    o.scale = c.journey.scale
+    o.opacity = 0.5 * c.journey.vis
+    o.density = c.wide ? 0.42 : 0.32
+    o.size = 0.8
+    o.glow = 0.95
+    o.ice = 0.5
+    o.focus = c.journey.at
   },
   // Como funciona: anéis em órbita, como o "chão" da Órbita
   orbit(o, c) {
@@ -486,6 +516,8 @@ function resetPose(o: Pose) {
   o.ice = b.ice
   o.focus = b.focus
   o.archW = b.archW
+  o.jW = b.jW
+  o.rings = b.rings
   o.story = b.story
 }
 
@@ -730,6 +762,7 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
     uPR: { value: dpr },
     uOpacity: { value: 1 },
     uDensity: { value: 1 },
+    uRingMax: { value: 2 },
   }
   const points = new Points(
     pointsGeometry,
@@ -760,6 +793,114 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
   /** gestos sobre a arcada: arrastar gira, mouse/dedo levanta dentes, tocar faz uma onda */
   const archGest = { yaw: 0, vel: 0, down: false, dragging: false, hover: false, hx: 0, hy: 0, sx: 0, sy: 0, lastX: 0, lastT: 0, idle: 0, ripple: -1, rippleK: 0, tapShine: 1 }
   const tmpV = new Vector3()
+
+  // ---- Órbita da "Jornada" (linha + 5 estações: 2 chamadas de desenho)
+  const journey3d = createJourney3D(5)
+  journey3d.group.visible = false
+  scene.add(journey3d.group)
+  const journeyPlace: JourneyPlace = { at: [0.5, 0.5], scale: 1, vis: 0 }
+  /** centro (mundo) e raio da órbita em px, a cada quadro */
+  const jFrame = { x: 0, y: 0, z0: 0, R: 1, Rpx: 1, slotLeft: 0, slotTop: 0, s: 0 }
+  const jGest = { hover: false, hx: 0, hy: 0, idx: -1, down: false, sx: 0, sy: 0 }
+  const jScreen = Array.from({ length: journey3d.count }, () => ({ x: 0, y: 0, r: 0 }))
+  function jNearest(px: number, py: number, reach: number) {
+    let best = -1
+    let bestD = Infinity
+    for (let k = 0; k < journey3d.count; k++) {
+      const d = Math.hypot(jScreen[k].x - px, jScreen[k].y - py)
+      if (d < bestD && d < Math.max(26, jScreen[k].r * reach)) {
+        bestD = d
+        best = k
+      }
+    }
+    return best
+  }
+  function jMove(e: PointerEvent) {
+    jGest.hover = true
+    jGest.hx = e.clientX
+    jGest.hy = e.clientY
+    lastActive = performance.now()
+  }
+  function jDown(e: PointerEvent) {
+    jGest.down = true
+    jGest.sx = e.clientX
+    jGest.sy = e.clientY
+    jMove(e)
+  }
+  function jUp(e: PointerEvent) {
+    if (!jGest.down) return
+    jGest.down = false
+    if (Math.hypot(e.clientX - jGest.sx, e.clientY - jGest.sy) > 10) return
+    const k = jNearest(e.clientX, e.clientY, 2.8)
+    if (k >= 0) {
+      haptic(10)
+      ;(e.currentTarget as HTMLElement).dispatchEvent(new CustomEvent('journey:go', { detail: k }))
+    }
+    if (e.pointerType !== 'mouse') jGest.hover = false
+  }
+  function jLeave() {
+    jGest.hover = false
+    jGest.down = false
+  }
+  function bindJourney(el: HTMLElement) {
+    el.addEventListener('pointermove', jMove)
+    el.addEventListener('pointerdown', jDown)
+    el.addEventListener('pointerup', jUp)
+    el.addEventListener('pointercancel', jLeave)
+    el.addEventListener('pointerleave', jLeave)
+  }
+  function unbindJourney(el: HTMLElement) {
+    el.removeEventListener('pointermove', jMove)
+    el.removeEventListener('pointerdown', jDown)
+    el.removeEventListener('pointerup', jUp)
+    el.removeEventListener('pointercancel', jLeave)
+    el.removeEventListener('pointerleave', jLeave)
+  }
+
+  /** a órbita a cada quadro: posição/escala pelo espaço reservado, giro pela rolagem, nomes e mouse */
+  function updateJourney(dt: number, jW: number) {
+    const p = A.jW > 0 ? A.story : B.story
+    // gira entre as estações e descansa um pouco em cada uma (dá tempo de ler a etapa)
+    const raw = Math.min(4, Math.max(0, p * 4))
+    const base = Math.min(3, Math.floor(raw))
+    const s = raw >= 4 ? 4 : base + smooth((raw - base - 0.18) / 0.64)
+    jFrame.s = s
+    const amount = smooth((jW - 0.05) / 0.8)
+    const g = journey3d.group
+    g.position.set(jFrame.x, jFrame.y, 0)
+    g.scale.setScalar(jFrame.R)
+    g.rotation.set(reduced ? 0 : tilt.y * 0.06, reduced ? 0 : tilt.x * 0.12, 0)
+    g.updateMatrixWorld(true)
+    // mouse/dedo sobre uma estação: ela cresce e o nome acende
+    jGest.idx = jGest.hover ? jNearest(jGest.hx, jGest.hy, 2.4) : -1
+    journey3d.update({ s, hover: jGest.idx, amount, time })
+    // nomes ao lado de cada estação (posição projetada na tela)
+    const labels = journey?.labels ?? []
+    const ringM = journey3d.ring.matrixWorld
+    for (let k = 0; k < journey3d.count; k++) {
+      journey3d.localPoint(journey3d.angleOf(k, s), tmpV).applyMatrix4(ringM)
+      const depth = tmpV.z
+      tmpV.project(camera)
+      const sx = (tmpV.x * 0.5 + 0.5) * width
+      const sy = (0.5 - tmpV.y * 0.5) * height
+      const rPx = journey3d.orbRadius(k, s, jGest.idx) * jFrame.Rpx
+      jScreen[k].x = sx
+      jScreen[k].y = sy
+      jScreen[k].r = rPx
+      const el = labels[k]
+      if (!el) continue
+      const front = smooth((depth - jFrame.z0 + jFrame.R * 0.4) / (jFrame.R * 0.8))
+      const half = (journey?.labelW[k] ?? 86) / 2 + 6
+      const lx = Math.min(Math.max(sx - jFrame.slotLeft, half), Math.max(half, (journey?.w ?? width) - half))
+      el.style.transform = `translate3d(${lx.toFixed(1)}px, ${(sy - jFrame.slotTop + rPx + 9).toFixed(1)}px, 0) translateX(-50%)`
+      el.style.opacity = (amount * (0.3 + 0.7 * front) * (k === jGest.idx ? 1 : 0.92)).toFixed(3)
+    }
+    if (jGest.hover || Math.abs(s - Math.round(s)) > 0.001) {
+      lastActive = performance.now()
+      dirty = Math.max(dirty, 1)
+    }
+    void dt
+  }
 
   /** dente mais perto de um ponto da tela (px) */
   function nearestTooth(px: number, py: number) {
@@ -910,6 +1051,40 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
    * A arcada já vem ajustada ao espaço reservado dela: centro (u, v), escala, altura na tela (px).
    */
   let smile: { start: number; len: number; cx: number; cy: number; sw: number; x: number; y: number; S: number; vis: number } | null = null
+  /** "Como funciona": a seção também fica presa na tela; guardamos o espaço da órbita e os nomes */
+  let journey: { start: number; len: number; left: number; rel: number; w: number; h: number; labels: HTMLElement[]; labelW: number[] } | null = null
+  let observedJourney: HTMLElement | null = null
+  const measureJourney = () => {
+    const slotEl = document.querySelector<HTMLElement>('[data-scene-anchor="journey"]')
+    const pinEl = slotEl?.closest<HTMLElement>('[data-pin]')
+    const section = pinEl?.parentElement
+    if (observedJourney !== slotEl) {
+      if (observedJourney) {
+        slotRo.unobserve(observedJourney)
+        unbindJourney(observedJourney)
+      }
+      if (slotEl) {
+        slotRo.observe(slotEl)
+        bindJourney(slotEl)
+      }
+      observedJourney = slotEl ?? null
+    }
+    if (!slotEl || !pinEl || !section) return null
+    const pr = pinEl.getBoundingClientRect()
+    const sr = slotEl.getBoundingClientRect()
+    const sticky = getComputedStyle(pinEl).position === 'sticky'
+    return {
+      start: docOffset(section).top,
+      len: sticky ? Math.max(0, section.offsetHeight - pinEl.offsetHeight) : 0,
+      left: sr.left,
+      rel: sr.top - pr.top,
+      w: sr.width,
+      h: sr.height,
+      labels: Array.from(slotEl.querySelectorAll<HTMLElement>('[data-orbit-label]')),
+      // largura de cada nome: para nunca sair do espaço (nem da tela) quando a estação está na ponta
+      labelW: Array.from(slotEl.querySelectorAll<HTMLElement>('[data-orbit-label]')).map((l) => l.offsetWidth || 86),
+    }
+  }
   let smileKey = ''
   let observedSlot: Element | null = null
   // o espaço reservado muda de tamanho sem a página mudar (fonte que chega, texto de 2 ou 3 linhas)
@@ -975,6 +1150,7 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
     heroRect = rectOf(document.querySelector<HTMLElement>('[data-scene-anchor="hero"]'))
     footerRect = rectOf(document.querySelector<HTMLElement>('[data-scene-anchor="footer"]'))
     smile = measureSmile()
+    journey = measureJourney()
     dirty = 3
     lastActive = performance.now()
   }
@@ -1110,7 +1286,7 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
   let parity = 0
   const shapeK = touch ? 1 : 0.92
   const archPlace: ArchPlace = { at: [0.5, 0.5], w: 1, x: 0, y: 0, S: 1, vis: 0 }
-  const ctx: PoseCtx = { p: 0, q: 0, wide: true, arch: archPlace }
+  const ctx: PoseCtx = { p: 0, q: 0, wide: true, arch: archPlace, journey: journeyPlace }
 
   // dente
   const idleSpin = reduced ? 0 : 0.3
@@ -1144,6 +1320,13 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
       out.x = (cx / width) * 2 * halfW - halfW
       out.y = halfH - cy * perPx
       out.h = Math.min(rect.height, rect.width * 1.25) * perPx * 0.78 * pose.toothScale
+      return
+    }
+    if (pose.anchor === 4) {
+      // dente no centro da órbita, um pouco maior que o raio vertical dela
+      out.x = jFrame.x
+      out.y = jFrame.y
+      out.h = Math.max(0.4, jFrame.R * 1.25) * pose.toothScale
       return
     }
     if (pose.anchor === 3) {
@@ -1180,11 +1363,40 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
     archPlace.vis = sm.vis
   }
 
+  const placeJourney = (y: number) => {
+    const jm = journey
+    if (!jm || jm.w < 8 || jm.h < 8) {
+      journeyPlace.vis = 0
+      return
+    }
+    const blockTop = y < jm.start ? jm.start - y : y > jm.start + jm.len ? jm.start + jm.len - y : 0
+    const perPx = (2 * halfH) / height
+    const cx = jm.left + jm.w / 2
+    const cy = blockTop + jm.rel + jm.h / 2
+    // a órbita (1,5 × de largura, com as estações) cabe no espaço, com folga para os nomes
+    const Rpx = Math.max(20, Math.min(jm.w / 2 / (touch || jm.w < 560 ? 1.98 : 1.78), jm.h / 2 / 1.28))
+    jFrame.Rpx = Rpx
+    jFrame.R = Rpx * perPx
+    jFrame.x = (cx / width) * 2 * halfW - halfW
+    jFrame.y = halfH - (cy - Rpx * 0.06) * perPx
+    jFrame.z0 = 0
+    jFrame.slotLeft = jm.left
+    jFrame.slotTop = blockTop + jm.rel
+    journeyPlace.at[0] = cx / width
+    journeyPlace.at[1] = cy / height
+    // anel 0 de partículas tem raio 0,62 · S: a poeira fica exatamente sobre o caminho das estações
+    journeyPlace.scale = jFrame.R / 0.62 / (Math.min(halfW, halfH) * shapeK)
+    journeyPlace.vis = 1
+  }
+
   const fillPose = (o: Pose, chapter: Chapter, y: number) => {
     resetPose(o)
     ctx.p = Math.min(1, Math.max(0, (y - chapter.top) / Math.max(1, chapter.height - viewH)))
     // "Transformação": a arcada segue exatamente o trecho em que a seção fica fixa na tela — o
     // mesmo que conduz o sorriso 2D — e não a altura da tela (que muda com a barra do navegador)
+    if (chapter.pose === 'journey' && journey && journey.len > 0 && Math.abs(chapter.top - journey.start) < 2) {
+      ctx.p = Math.min(1, Math.max(0, (y - journey.start) / journey.len))
+    }
     if (chapter.pose === 'arch' && smile && smile.len > 0 && Math.abs(chapter.top - smile.start) < 2) {
       ctx.p = Math.min(1, Math.max(0, (y - smile.start) / smile.len))
     }
@@ -1309,6 +1521,7 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
       lastActive = performance.now()
     }
     placeArch(y)
+    placeJourney(y)
     computeBlend(y)
 
     // --- ponteiro e inclinação
@@ -1330,6 +1543,15 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
     const showArch = archW > 0.01 && archPlace.vis > 0.01
     arch3d.group.visible = showArch
     if (showArch) updateArch(dt, archW)
+
+    // --- órbita da "Jornada"
+    const jW = lerp(A.jW, B.jW, mixT)
+    const showJourney = jW > 0.01 && journeyPlace.vis > 0
+    if (showJourney) updateJourney(dt, jW)
+    else if (journey3d.group.visible) {
+      journey3d.group.visible = false
+      for (const el of journey?.labels ?? []) el.style.opacity = '0'
+    }
 
     // --- dente: posição (âncoras do DOM), giro, arrasto, pulo
     resolveAnchor(A, y, ta)
@@ -1403,6 +1625,7 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
     pu.uOpacity.value = lerp(A.opacity, B.opacity, mixT) * (appearT < 0 ? 0 : smooth(appearT * 5))
     pu.uSize.value = (touch ? 36 : 33) * lerp(A.size, B.size, mixT)
     pu.uDensity.value = lerp(A.density, B.density, mixT)
+    pu.uRingMax.value = lerp(A.rings, B.rings, mixT)
     toothUniforms.uShine.value = shine
 
     // --- fundo: cor da seção, brilho dourado no foco, luz gelo e a lanterna do cursor
@@ -1573,6 +1796,8 @@ export function createSceneEngine(canvas: HTMLCanvasElement, mesh: ToothMesh, op
       slotRo.disconnect()
       if (observedSlot) unbindArch(observedSlot as HTMLElement)
       arch3d.dispose()
+      if (observedJourney) unbindJourney(observedJourney)
+      journey3d.dispose()
       toothGeometry.dispose()
       pointsGeometry.dispose()
       crystal.dispose()

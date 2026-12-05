@@ -11,7 +11,7 @@ Site de luxo + agendamento online + painel administrativo da **Dental Clin**, cl
 
 ![Transformação do sorriso guiada pela rolagem (antes → depois)](docs/transformacao.jpg)
 
-![A jornada do paciente em órbita — a rolagem acende cada estágio](docs/orbita.jpg)
+![A jornada do paciente numa órbita 3D — a rolagem traz cada etapa para a frente](docs/orbita.jpg)
 
 | Agendamento (celular) | Painel — linha do tempo | Comanda impressa |
 | --- | --- | --- |
@@ -33,7 +33,9 @@ Site de luxo + agendamento online + painel administrativo da **Dental Clin**, cl
   brilhantes** (cada partícula sai exatamente de onde o cristal se dissolve, com borda dourada) →
   explosão → poeira que corre de lado junto com o trilho dos tratamentos → **uma arcada 3D de porcelana
   (10 dentes) que vive a transformação ao rolar** — clareia, alinha, fecha os espaços e ganha brilho; arraste
-  para girar, passe o mouse/dedo para levantar os dentes, toque para uma onda — → anéis em órbita na "Jornada" → poeira calma → e,
+  para girar, passe o mouse/dedo para levantar os dentes, toque para uma onda — → **a "Jornada" numa órbita 3D**: o dente de cristal se remonta no centro e 5
+  estações giram em volta (a da vez vem para a frente, dourada; o caminho percorrido acende; clique numa
+  estação para ir até ela) → poeira calma → e,
   **no fim de toda página, as partículas voltam e o dente se remonta** sobre o letreiro
   "Dental Clin". O mouse (ou o dedo) abre caminho entre as partículas e uma luz suave segue o
   cursor — e o cristal refrata essa luz. Páginas internas abrem com uma nebulosa no canto.
@@ -69,7 +71,7 @@ Site de luxo + agendamento online + painel administrativo da **Dental Clin**, cl
 - Identidade de luxo: azul-marinho `#0B0F1A`, dourado champanhe `#C9A86A`, branco perolado
   `#F5F1E8`, Cormorant Garamond + Manrope. 100% responsivo (prioridade celular).
 
-**Componente Órbita (independente)** — a seção da jornada também existe como peça avulsa em
+**Componente Órbita (independente)** — a primeira versão da seção da jornada (em SVG) existe como peça avulsa em
 [`orbita/`](orbita/LEIA-ME.md): SVG, rolagem e luz, **zero dependências e 5,9 KB** de CSS + JS, que
 roda em qualquer site (HTML puro ou framework). Trocar as cinco palavras e a palavra gigante basta
 para servir a qualquer marca, onboarding ou funil. Demonstração publicada em `/orbita/` (ex.:

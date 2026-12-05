@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { gsap, useGSAP, hasFinePointer, prefersReducedMotion, type ScrollTrigger } from '@/site/motion/gsap'
+import { gsap, useGSAP, hasFinePointer, prefersReducedMotion, ScrollTrigger } from '@/site/motion/gsap'
 import { useSmoothScroll } from '@/site/motion/SmoothScroll'
 import { BEFORE, SmileMorph } from '@/site/ui/SmileMorph'
 import { cn } from '@/lib/utils'
@@ -71,8 +71,6 @@ export function SmileStory() {
           // computador: a rolagem suave (Lenis) já amacia; celular: um respiro curto
           scrub: hasFinePointer() ? true : 0.35,
           invalidateOnRefresh: true,
-          // enquanto a seção está presa na tela, o botão do WhatsApp (celular) sai da frente do texto
-          onToggle: (self) => document.documentElement.classList.toggle('stage-active', self.isActive && sticky()),
           onUpdate(self) {
             barRef.current!.style.transform = `scaleX(${self.progress})`
             const index = STARTS.reduce((acc, start, i) => (self.progress >= start ? i : acc), 0)
@@ -91,6 +89,13 @@ export function SmileStory() {
         .fromTo(sparks, { opacity: 0, scale: 0, transformOrigin: '50% 50%' }, { opacity: 1, scale: 1, duration: 0.06, stagger: 0.025, ease: 'back.out(2)' }, 0.86)
         .to({}, { duration: 0.06 })
       triggerRef.current = tl.scrollTrigger ?? null
+      // enquanto a seção ocupa a tela (presa e saindo), o botão do WhatsApp (celular) sai da frente do texto
+      ScrollTrigger.create({
+        trigger: section,
+        start: 'top top',
+        end: 'bottom top',
+        onToggle: (self) => document.documentElement.classList.toggle('stage-active', self.isActive && sticky()),
+      })
       return () => document.documentElement.classList.remove('stage-active')
     },
     { scope: ref },
